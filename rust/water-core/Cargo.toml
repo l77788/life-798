@@ -1,0 +1,17 @@
+[package]
+name = "water-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Rust core for the l77788 personal WaterWidget Android client"
+
+[lib]
+name = "water_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `pure` keeps BLAKE3 in portable Rust so Android cross-compilation needs no C toolchain.
+blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
+jni = "0.21"
+md-5 = "0.10"
+serde_json = "1"

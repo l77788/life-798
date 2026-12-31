@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.tasks.testing.Test
 
 plugins {
     id("com.android.application")
@@ -26,6 +27,75 @@ val apiGateway = secretsProps.getProperty("API_GATEWAY", "")
 val signSalt = secretsProps.getProperty("SIGN_SALT", "")
 val miniSignSalt = secretsProps.getProperty("MINI_SIGN_SALT", "")
 val apiCid = secretsProps.getProperty("API_CID", "")
+
+// ===== Rust core (rust/water-core) =====
+val rustProjectDir = rootProject.file("rust")
+val rustManifest = rootProject.file("rust/Cargo.toml")
+val rustTargetDir = rootProject.file("rust/target")
+val hostOsName = System.getProperty("os.name").lowercase()
+val hostRustLibraryName = when {
+    hostOsName.contains("win") -> "water_core.dll"
+    hostOsName.contains("mac") -> "libwater_core.dylib"
+    else -> "libwater_core.so"
+}
+val hostRustLibrary = File(rustTargetDir, "release/$hostRustLibraryName")
+val rustNdkVersion = "28.2.13676358"
+val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
+val rustSourceDir = rootProject.file("rust/water-core/src")
+
+val cargoBuildHost by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Build the Rust core for host JVM unit tests"
+    workingDir(rustProjectDir)
+    commandLine("cargo", "build", "--release", "--workspace", "--manifest-path", rustManifest.absolutePath)
+    inputs.dir(rustSourceDir)
+    inputs.file(rootProject.file("rust/Cargo.toml"))
+    inputs.file(rootProject.file("rust/water-core/Cargo.toml"))
+    inputs.file(rootProject.file("rust/Cargo.lock"))
+    outputs.file(hostRustLibrary)
+}
+
+val cargoBuildAndroid by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Cross-compile the Rust core for Android arm64-v8a"
+    val sdkRoot = providers.environmentVariable("ANDROID_HOME").orNull
+        ?: providers.environmentVariable("ANDROID_SDK_ROOT").orNull
+        ?: throw GradleException("ANDROID_HOME or ANDROID_SDK_ROOT is required to cross-compile the Rust core")
+    val ndkHostTag = when {
+        hostOsName.contains("win") -> "windows-x86_64"
+        hostOsName.contains("mac") -> "darwin-x86_64"
+        else -> "linux-x86_64"
+    }
+    val clangName = if (hostOsName.contains("win")) {
+        "aarch64-linux-android33-clang.cmd"
+    } else {
+        "aarch64-linux-android33-clang"
+    }
+    val linker = File(sdkRoot, "ndk/$rustNdkVersion/toolchains/llvm/prebuilt/$ndkHostTag/bin/$clangName")
+    workingDir(rustProjectDir)
+    commandLine(
+        "cargo", "build", "--release", "--target", "aarch64-linux-android", "-p", "water-core",
+        "--manifest-path", rustManifest.absolutePath
+    )
+    environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", linker.absolutePath)
+    inputs.dir(rustSourceDir)
+    inputs.file(rootProject.file("rust/Cargo.toml"))
+    inputs.file(rootProject.file("rust/water-core/Cargo.toml"))
+    inputs.file(rootProject.file("rust/Cargo.lock"))
+    val rustAndroidLibrary = File(rustTargetDir, "aarch64-linux-android/release/libwater_core.so")
+    val packagedLibrary = rustJniLibsDir.get().asFile.resolve("arm64-v8a/libwater_core.so")
+    outputs.file(packagedLibrary)
+    doLast {
+        if (!linker.exists()) {
+            throw GradleException("Android NDK linker not found: ${linker.absolutePath}. Install NDK $rustNdkVersion with sdkmanager.")
+        }
+        if (!rustAndroidLibrary.exists()) {
+            throw GradleException("Rust Android library was not produced: ${rustAndroidLibrary.absolutePath}")
+        }
+        packagedLibrary.parentFile.mkdirs()
+        rustAndroidLibrary.copyTo(packagedLibrary, overwrite = true)
+    }
+}
 
 android {
     namespace = "com.water.widget"
@@ -59,6 +129,7 @@ android {
             java.directories += "../src/main/java"
             kotlin.directories += "../src/main/kotlin"
             res.directories += "../src/main/res"
+            jniLibs.srcDir(rustJniLibsDir.get().asFile)
         }
         getByName("test") {
             kotlin.directories += "../src/test/kotlin"
@@ -130,6 +201,17 @@ kotlin {
     jvmToolchain(21)
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(cargoBuildHost)
+    systemProperty("water.core.lib", hostRustLibrary.absolutePath)
+}
+
+tasks.configureEach {
+    if (name == "mergeDebugJniLibFolders" || name == "mergeReleaseJniLibFolders") {
+        dependsOn(cargoBuildAndroid)
     }
 }
 
