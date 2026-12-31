@@ -13,6 +13,7 @@ use crate::protocol;
 use crate::rate_limiter;
 use crate::signer;
 use crate::task_notification;
+use crate::task_log;
 use crate::task_protocol;
 use crate::task_pass;
 use crate::token_validity;
@@ -971,5 +972,89 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskNotificationForm
             let _ = env.throw_new("java/lang/IllegalArgumentException", message);
             ptr::null_mut()
         }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLogReadableText(
+    mut env: JNIEnv,
+    _this: JObject,
+    message: JString,
+) -> jstring {
+    let Some(message) = read_string(&mut env, &message) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, task_log::readable_text(&message))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLogFormat(
+    mut env: JNIEnv,
+    _this: JObject,
+    raw: JString,
+) -> jstring {
+    let Some(raw) = read_string(&mut env, &raw) else {
+        return ptr::null_mut();
+    };
+    match task_log::format(&raw) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLogAppend(
+    mut env: JNIEnv,
+    _this: JObject,
+    logs_json: JString,
+    raw: JString,
+    max_entries: jint,
+) -> jstring {
+    let (Some(logs_json), Some(raw)) = (
+        read_string(&mut env, &logs_json),
+        read_string(&mut env, &raw),
+    ) else {
+        return ptr::null_mut();
+    };
+    match task_log::append(&logs_json, &raw, i64::from(max_entries)) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLogGroupByAccount(
+    mut env: JNIEnv,
+    _this: JObject,
+    logs_json: JString,
+) -> jstring {
+    let Some(logs_json) = read_string(&mut env, &logs_json) else {
+        return ptr::null_mut();
+    };
+    match task_log::group_by_account(&logs_json) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLogIsFailure(
+    mut env: JNIEnv,
+    _this: JObject,
+    line: JString,
+) -> jboolean {
+    let Some(line) = read_string(&mut env, &line) else {
+        return 0;
+    };
+    if task_log::is_failure(&line) {
+        1
+    } else {
+        0
     }
 }

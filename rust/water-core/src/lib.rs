@@ -20,6 +20,7 @@ pub mod signer;
 pub mod task_protocol;
 pub mod task_pass;
 pub mod task_notification;
+pub mod task_log;
 pub mod token_validity;
 pub mod token_import;
 pub mod water_consumption;

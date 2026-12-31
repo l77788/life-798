@@ -504,4 +504,39 @@ object RustCore {
         ensureLoaded()
         return nativeTaskNotificationFormat(inputJson)
     }
+
+    private external fun nativeTaskLogReadableText(message: String): String
+
+    private external fun nativeTaskLogFormat(raw: String): String?
+
+    private external fun nativeTaskLogAppend(logsJson: String, raw: String, maxEntries: Int): String
+
+    private external fun nativeTaskLogGroupByAccount(logsJson: String): String
+
+    private external fun nativeTaskLogIsFailure(line: String): Boolean
+
+    fun taskLogReadableText(message: String): String {
+        ensureLoaded()
+        return nativeTaskLogReadableText(message)
+    }
+
+    fun taskLogFormat(raw: String): String? {
+        ensureLoaded()
+        return nativeTaskLogFormat(raw)
+    }
+
+    fun taskLogAppend(logsJson: String, raw: String, maxEntries: Int): String {
+        ensureLoaded()
+        return nativeTaskLogAppend(logsJson, raw, maxEntries)
+    }
+
+    fun taskLogGroupByAccount(logsJson: String): String {
+        ensureLoaded()
+        return nativeTaskLogGroupByAccount(logsJson)
+    }
+
+    fun taskLogIsFailure(line: String): Boolean {
+        ensureLoaded()
+        return nativeTaskLogIsFailure(line)
+    }
 }
