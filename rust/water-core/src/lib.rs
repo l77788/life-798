@@ -5,7 +5,7 @@
 
 pub mod crypto;
 pub mod jni_bridge;
+pub mod mission;
 pub mod oct;
 pub mod protocol;
 pub mod signer;
-

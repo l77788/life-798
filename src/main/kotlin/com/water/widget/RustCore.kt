@@ -57,6 +57,14 @@ object RustCore {
         nowMillis: Long
     ): String
 
+    private external fun nativeTaskMergeMissions(mainJson: String, appJson: String): String
+
+    private external fun nativeTaskBuildWork(
+        missionsJson: String,
+        doneCountJson: String,
+        maxItems: Int
+    ): String
+
     fun octSign(payload: String, keySource: String, endpoint: String, bucketSeconds: Long): String {
         ensureLoaded()
         return nativeOctSign(payload, keySource, endpoint, bucketSeconds)
@@ -88,5 +96,15 @@ object RustCore {
     fun signerSignAt(adId: String, token: String, uid: String, salt: String, nowMillis: Long): String {
         ensureLoaded()
         return nativeSignerSignAt(adId, token, uid, salt, nowMillis)
+    }
+
+    fun taskMergeMissions(mainJson: String?, appJson: String?): String {
+        ensureLoaded()
+        return nativeTaskMergeMissions(mainJson.orEmpty(), appJson.orEmpty())
+    }
+
+    fun taskBuildWork(missionsJson: String, doneCountJson: String, maxItems: Int): String {
+        ensureLoaded()
+        return nativeTaskBuildWork(missionsJson, doneCountJson, maxItems)
     }
 }

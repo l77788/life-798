@@ -1,10 +1,12 @@
 //! JNI exports consumed by `com.water.widget.RustCore`.
 
 use crate::oct;
+use crate::mission;
 use crate::protocol;
 use crate::signer;
 use jni::objects::{JObject, JString};
 use jni::sys::{jlong, jstring};
+use jni::sys::jint;
 use jni::JNIEnv;
 use std::ptr;
 
@@ -125,3 +127,47 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeSignerSignAt(
     to_jstring(&mut env, signer::sign_at(&ad_id, &token, &uid, &salt, now_millis))
 }
 
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskMergeMissions(
+    mut env: JNIEnv,
+    _this: JObject,
+    main_json: JString,
+    app_json: JString,
+) -> jstring {
+    let (Some(main_json), Some(app_json)) = (
+        read_string(&mut env, &main_json),
+        read_string(&mut env, &app_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match mission::merge_missions(&main_json, &app_json) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskBuildWork(
+    mut env: JNIEnv,
+    _this: JObject,
+    missions_json: JString,
+    done_count_json: JString,
+    max_items: jint,
+) -> jstring {
+    let (Some(missions_json), Some(done_count_json)) = (
+        read_string(&mut env, &missions_json),
+        read_string(&mut env, &done_count_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match mission::build_work(&missions_json, &done_count_json, i64::from(max_items)) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
