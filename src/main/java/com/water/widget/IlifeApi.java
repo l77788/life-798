@@ -557,28 +557,13 @@ public class IlifeApi {
     }
 
     private static void deliverDevStartResult(JSONObject json, TextCallback cb) {
-        int code = json.optInt("code", -999);
-        String msg = json.optString("msg", "");
-        if (code == 0) {
-            cb.onResult("成功 ✓", null);
-        } else if (code == -99) {
-            cb.onResult(null, "TOKEN_EXPIRED");
-        } else if (code == -21) {
-            cb.onResult(null, DEVICE_LOGIN_REJECTED_MESSAGE);
-        } else if (code == -88) {
-            cb.onResult(null, "未签约代扣协议，请在服务端完成签约后再使用");
-        } else if (code == -87) {
-            cb.onResult(null, "签约已过期，请重新签约");
-        } else if (code == -52) {
-            cb.onResult(null, "账户欠费，请充值后使用");
-        } else if (code == -20) {
-            cb.onResult(null, "未绑定一卡通账号，请先完成账户绑定");
-        } else if (code == -19) {
-            cb.onResult(null, "设备准备中，请稍后");
-        } else if (code == -82) {
-            cb.onResult(null, "需要支付");
-        } else {
-            cb.onResult(null, msg.isEmpty() ? "code=" + code : msg);
+        try {
+            JSONObject out = new JSONObject(RustCore.INSTANCE.ilifeDeviceStartResult(json.toString()));
+            String text = out.isNull("text") ? null : out.getString("text");
+            String error = out.isNull("error") ? null : out.getString("error");
+            cb.onResult(text, error);
+        } catch (JSONException e) {
+            cb.onResult(null, e.getMessage());
         }
     }
 
@@ -605,11 +590,11 @@ public class IlifeApi {
             }
             try {
                 JSONObject json = executeDeviceCommand(appToken, uid, did, false);
-                if (json.optInt("code", -999) == 0) {
-                    cb.onResult("设备已停止", null);
-                } else {
-                    cb.onResult(null, TaskProtocol.INSTANCE.failure(json, null, appToken));
-                }
+                JSONObject out = new JSONObject(
+                        RustCore.INSTANCE.ilifeDeviceStopResult(json.toString(), appToken));
+                String text = out.isNull("text") ? null : out.getString("text");
+                String error = out.isNull("error") ? null : out.getString("error");
+                cb.onResult(text, error);
             } catch (Exception e) {
                 cb.onResult(null, e.getMessage());
             }

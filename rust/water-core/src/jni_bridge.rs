@@ -2169,3 +2169,31 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountToString(
     };
     jstring_result(&mut env, account::to_string(&state_json))
 }
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeDeviceStartResult(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jstring {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, ilife_request::device_start_result(&json_text))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeDeviceStopResult(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    token: JString,
+) -> jstring {
+    let (Some(json_text), Some(token)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &token),
+    ) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, ilife_request::device_stop_result(&json_text, &token))
+}

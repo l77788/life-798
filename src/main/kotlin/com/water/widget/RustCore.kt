@@ -1064,4 +1064,18 @@ object RustCore {
         ensureLoaded()
         return nativeAccountToString(stateJson)
     }
+
+    private external fun nativeIlifeDeviceStartResult(jsonText: String): String
+
+    private external fun nativeIlifeDeviceStopResult(jsonText: String, token: String): String
+
+    fun ilifeDeviceStartResult(jsonText: String): String {
+        ensureLoaded()
+        return nativeIlifeDeviceStartResult(jsonText)
+    }
+
+    fun ilifeDeviceStopResult(jsonText: String, token: String): String {
+        ensureLoaded()
+        return nativeIlifeDeviceStopResult(jsonText, token)
+    }
 }
