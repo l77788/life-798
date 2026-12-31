@@ -7,13 +7,15 @@ use crate::device_id;
 use crate::oct;
 use crate::mission;
 use crate::protocol;
+use crate::rate_limiter;
 use crate::signer;
 use crate::task_protocol;
 use crate::task_pass;
 use crate::token_validity;
+use crate::token_import;
 use crate::water_consumption;
-use jni::objects::{JObject, JString};
-use jni::sys::{jboolean, jlong, jstring};
+use jni::objects::{JLongArray, JObject, JString};
+use jni::sys::{jboolean, jlong, jlongArray, jstring};
 use jni::sys::jint;
 use jni::JNIEnv;
 use std::ptr;
@@ -621,4 +623,85 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTokenValidityFrom(
         return ptr::null_mut();
     };
     to_jstring(&mut env, token_validity::from_json(&json_text).to_string())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTokenImportInspect(
+    mut env: JNIEnv,
+    _this: JObject,
+    token: JString,
+    probe_json: JString,
+    request_error: JString,
+) -> jstring {
+    let (Some(token), Some(probe_json), Some(request_error)) = (
+        read_string(&mut env, &token),
+        read_string(&mut env, &probe_json),
+        read_string(&mut env, &request_error),
+    ) else {
+        return ptr::null_mut();
+    };
+    match token_import::inspect(&token, &probe_json, &request_error) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTokenImportResolve(
+    mut env: JNIEnv,
+    _this: JObject,
+    candidates_json: JString,
+    expected_phone: JString,
+    existing_main_token: JString,
+    existing_app_token: JString,
+) -> jstring {
+    let (Some(candidates_json), Some(expected_phone), Some(existing_main_token), Some(existing_app_token)) = (
+        read_string(&mut env, &candidates_json),
+        read_string(&mut env, &expected_phone),
+        read_string(&mut env, &existing_main_token),
+        read_string(&mut env, &existing_app_token),
+    ) else {
+        return ptr::null_mut();
+    };
+    match token_import::resolve(
+        &candidates_json,
+        &expected_phone,
+        &existing_main_token,
+        &existing_app_token,
+    ) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeRateLimiterReserve(
+    env: JNIEnv,
+    _this: JObject,
+    has_previous: jboolean,
+    previous_allowed_at: jlong,
+    now_millis: jlong,
+    minimum_interval_millis: jlong,
+) -> jlongArray {
+    let previous = if has_previous != 0 {
+        Some(previous_allowed_at)
+    } else {
+        None
+    };
+    let (delay, next_allowed_at) = rate_limiter::reserve(previous, now_millis, minimum_interval_millis);
+    let result: Result<JLongArray, jni::errors::Error> = (|| {
+        let array = env.new_long_array(2)?;
+        env.set_long_array_region(&array, 0, &[delay, next_allowed_at])?;
+        Ok(array)
+    })();
+    match result {
+        Ok(array) => array.into_raw(),
+        Err(_) => ptr::null_mut(),
+    }
 }

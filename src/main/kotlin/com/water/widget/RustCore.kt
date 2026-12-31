@@ -351,4 +351,49 @@ object RustCore {
         ensureLoaded()
         return nativeTokenValidityFrom(jsonText)
     }
+
+    private external fun nativeTokenImportInspect(
+        token: String,
+        probeJson: String,
+        requestError: String
+    ): String
+
+    private external fun nativeTokenImportResolve(
+        candidatesJson: String,
+        expectedPhone: String,
+        existingMainToken: String,
+        existingAppToken: String
+    ): String
+
+    private external fun nativeRateLimiterReserve(
+        hasPrevious: Boolean,
+        previousAllowedAt: Long,
+        nowMillis: Long,
+        minimumIntervalMillis: Long
+    ): LongArray
+
+    fun tokenImportInspect(token: String, probeJson: String, requestError: String): String {
+        ensureLoaded()
+        return nativeTokenImportInspect(token, probeJson, requestError)
+    }
+
+    fun tokenImportResolve(
+        candidatesJson: String,
+        expectedPhone: String,
+        existingMainToken: String,
+        existingAppToken: String
+    ): String {
+        ensureLoaded()
+        return nativeTokenImportResolve(candidatesJson, expectedPhone, existingMainToken, existingAppToken)
+    }
+
+    fun rateLimiterReserve(
+        hasPrevious: Boolean,
+        previousAllowedAt: Long,
+        nowMillis: Long,
+        minimumIntervalMillis: Long
+    ): LongArray {
+        ensureLoaded()
+        return nativeRateLimiterReserve(hasPrevious, previousAllowedAt, nowMillis, minimumIntervalMillis)
+    }
 }
