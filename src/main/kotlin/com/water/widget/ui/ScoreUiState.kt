@@ -1,8 +1,9 @@
 package com.water.widget.ui
 
 import com.water.widget.Account
+import com.water.widget.RustCore
+import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLDecoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,133 +32,74 @@ data class ScoreLogUiState(
     val isIncome: Boolean
 )
 
+/**
+ * 积分看板状态推导。积分摘要、流水解析、收入/支出方向判定、标题清理与金额文案
+ * 已迁移到 Rust（`rust/water-core/src/score_ui.rs`）；时间文本仍由 Kotlin 用原
+ * `SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)` 预格式化后传入，保持设备时区一致。
+ */
 object ScoreUiStateFactory {
-    fun loading(account: Account): ScoreUiState = empty(account, "正在刷新积分...")
+    fun loading(account: Account): ScoreUiState =
+        build(account, "loading", null, null, null)
 
     fun from(
         account: Account,
         missionJson: JSONObject?,
         scoreJson: JSONObject?,
         error: String?
+    ): ScoreUiState = build(account, "from", missionJson, scoreJson, error)
+
+    private fun build(
+        account: Account,
+        mode: String,
+        missionJson: JSONObject?,
+        scoreJson: JSONObject?,
+        error: String?
     ): ScoreUiState {
-        if (error != null) return empty(account, error)
-        if (missionJson == null || missionJson.optInt("code", -999) != 0) {
-            return empty(account, missionJson?.optString("msg")?.takeIf { it.isNotBlank() } ?: "积分信息获取失败")
+        val timeTexts = JSONArray()
+        if (mode == "from" && scoreJson != null) {
+            val records = scoreJson.optJSONArray("data")
+            val format = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+            if (records != null) {
+                for (i in 0 until minOf(records.length(), 20)) {
+                    val item = records.optJSONObject(i)
+                    timeTexts.put(
+                        if (item == null) "" else format.format(Date(item.optLong("ctime", 0L)))
+                    )
+                }
+            }
         }
-
-        val accScore = missionJson.optJSONObject("data")?.optJSONObject("accScoreRsp")
-        val validScore = accScore?.optInt("validScore", 0) ?: 0
-        val totalScore = accScore?.optInt("totalScore", validScore) ?: validScore
-        val logs = parseLogs(scoreJson)
-
-        return ScoreUiState(
-            accountName = displayName(account),
-            validScore = validScore,
-            totalScore = totalScore,
-            validMoneyText = moneyText(validScore),
-            totalMoneyText = moneyText(totalScore),
-            logs = logs,
-            isReady = true,
-            message = if (logs.isEmpty()) "暂无积分使用日志" else "最近 ${logs.size} 条积分记录"
-        )
+        val input = JSONObject()
+            .put("mode", mode)
+            .put("accountName", account.name.orEmpty())
+            .put("accountPhone", account.phone.orEmpty())
+            .put("error", error ?: JSONObject.NULL)
+            .put("missionJson", if (mode == "from") (missionJson?.toString() ?: JSONObject.NULL) else JSONObject.NULL)
+            .put("scoreJson", if (mode == "from") (scoreJson?.toString() ?: JSONObject.NULL) else JSONObject.NULL)
+            .put("timeTexts", timeTexts)
+        return parse(JSONObject(RustCore.scoreUiStateBuild(input.toString())))
     }
 
-    private fun empty(account: Account, message: String): ScoreUiState = ScoreUiState(
-        accountName = displayName(account),
-        validScore = 0,
-        totalScore = 0,
-        validMoneyText = "≈0.00元",
-        totalMoneyText = "≈0.00元",
-        logs = emptyList(),
-        isReady = false,
-        message = message
-    )
-
-    private fun parseLogs(scoreJson: JSONObject?): List<ScoreLogUiState> {
-        if (scoreJson == null || scoreJson.optInt("code", -999) != 0) return emptyList()
-        val arr = scoreJson.optJSONArray("data") ?: return emptyList()
-        val out = mutableListOf<ScoreLogUiState>()
-        val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
-        for (i in 0 until minOf(arr.length(), 20)) {
-            val item = arr.optJSONObject(i) ?: continue
-            val data = item.optJSONObject("data")
-            val score = readScore(item, data)
-            val isIncome = readIncome(item, data, score)
-            val signedScore = if (score == 0) 0 else if (isIncome) kotlin.math.abs(score) else -kotlin.math.abs(score)
-            val title = readTitle(item, data, signedScore)
-            out += ScoreLogUiState(
-                timeText = fmt.format(Date(item.optLong("ctime", 0L))),
-                scoreText = if (signedScore > 0) "+$signedScore" else signedScore.toString(),
-                title = title,
-                isIncome = isIncome
+    private fun parse(obj: JSONObject): ScoreUiState {
+        val logsArr = obj.optJSONArray("logs") ?: JSONArray()
+        val logs = ArrayList<ScoreLogUiState>(logsArr.length())
+        for (i in 0 until logsArr.length()) {
+            val item = logsArr.getJSONObject(i)
+            logs += ScoreLogUiState(
+                timeText = item.getString("timeText"),
+                scoreText = item.getString("scoreText"),
+                title = item.getString("title"),
+                isIncome = item.getBoolean("isIncome")
             )
         }
-        return out
+        return ScoreUiState(
+            accountName = obj.getString("accountName"),
+            validScore = obj.getInt("validScore"),
+            totalScore = obj.getInt("totalScore"),
+            validMoneyText = obj.getString("validMoneyText"),
+            totalMoneyText = obj.getString("totalMoneyText"),
+            logs = logs,
+            isReady = obj.getBoolean("isReady"),
+            message = obj.getString("message")
+        )
     }
-
-    private fun readScore(item: JSONObject, data: JSONObject?): Int {
-        val keys = arrayOf("score", "spend", "changeScore", "change_score", "amount", "value", "num", "points")
-        for (key in keys) {
-            if (item.has(key)) return item.optInt(key, 0)
-        }
-        if (data != null) {
-            for (key in keys) {
-                if (data.has(key)) return data.optInt(key, 0)
-            }
-        }
-        return 0
-    }
-
-    private fun readIncome(item: JSONObject, data: JSONObject?, score: Int): Boolean {
-        val type = item.optInt("type", data?.optInt("type", Int.MIN_VALUE) ?: Int.MIN_VALUE)
-        val src = item.optInt("src", Int.MIN_VALUE)
-        if (type == 107 || data?.has("spend") == true) return false
-        if (type == 101 || src == 101) return true
-
-        val explicit = readDirectionText(item, data)
-        if (explicit != null) {
-            val text = explicit.lowercase(Locale.ROOT)
-            if (listOf("消费", "使用", "扣", "支出", "兑换", "water", "pay", "cost", "consume", "decrease").any { text.contains(it) }) {
-                return false
-            }
-            if (listOf("获得", "收入", "增加", "签到", "任务", "广告", "gain", "income", "increase", "add").any { text.contains(it) }) {
-                return true
-            }
-        }
-        return score >= 0
-    }
-
-    private fun readDirectionText(item: JSONObject, data: JSONObject?): String? {
-        val keys = arrayOf("msg", "direction", "typeName", "scene", "bizType", "name", "title", "desc", "remark", "memo")
-        for (key in keys) item.optString(key, "").takeIf { it.isNotBlank() }?.let { return it }
-        if (data != null) for (key in keys + "adId") data.optString(key, "").takeIf { it.isNotBlank() }?.let { return it }
-        return null
-    }
-
-    private fun readTitle(item: JSONObject, data: JSONObject?, score: Int): String {
-        val keys = arrayOf("msg", "name", "title", "desc", "remark", "memo", "typeName")
-        for (key in keys) {
-            val value = item.optString(key, "").takeIf { it.isNotBlank() }
-            if (value != null) return cleanText(value)
-        }
-        if (data != null) {
-            for (key in keys + arrayOf("adName", "adId")) {
-                val value = data.optString(key, "").takeIf { it.isNotBlank() }
-                if (value != null) return cleanText(value)
-            }
-        }
-        return if (score >= 0) "积分获得" else "积分使用"
-    }
-
-    private fun displayName(account: Account): String = account.name?.takeIf { it.isNotBlank() }?.let { cleanText(it) }
-        ?: account.phone?.takeIf { it.isNotBlank() }?.let { cleanText(it) }
-        ?: "未命名账号"
-
-    private fun cleanText(raw: String): String = raw
-        .replace("&amp;", "&")
-        .replace("amp;", "")
-        .let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
-        .trim()
-
-    private fun moneyText(score: Int): String = "≈${String.format(Locale.CHINA, "%.2f", score / 1000.0)}元"
 }

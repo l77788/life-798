@@ -822,4 +822,18 @@ object RustCore {
         ensureLoaded()
         return nativeTaskUiStateBuild(inputJson)
     }
+
+    private external fun nativeLoginUiStateBuild(inputJson: String): String
+
+    private external fun nativeScoreUiStateBuild(inputJson: String): String
+
+    fun loginUiStateBuild(inputJson: String): String {
+        ensureLoaded()
+        return nativeLoginUiStateBuild(inputJson)
+    }
+
+    fun scoreUiStateBuild(inputJson: String): String {
+        ensureLoaded()
+        return nativeScoreUiStateBuild(inputJson)
+    }
 }

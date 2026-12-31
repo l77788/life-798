@@ -9,8 +9,10 @@ use crate::device_id;
 use crate::device_status;
 use crate::oct;
 use crate::mission;
+use crate::login_ui;
 use crate::protocol;
 use crate::rate_limiter;
+use crate::score_ui;
 use crate::signer;
 use crate::task_notification;
 use crate::task_log;
@@ -1686,4 +1688,28 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskUiStateBuild(
         return ptr::null_mut();
     };
     jstring_result(&mut env, task_ui::build_state(&input_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeLoginUiStateBuild(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, login_ui::build_state(&input_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreUiStateBuild(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, score_ui::build_state(&input_json))
 }

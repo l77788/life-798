@@ -44,7 +44,7 @@ fn hex_value(byte: u8) -> Option<u8> {
 /// Java `URLDecoder.decode(value, "UTF-8")` compatible decoding. Returns
 /// `None` when the input contains an invalid escape or invalid UTF-8, which
 /// mirrors the Kotlin `runCatching { ... }.getOrDefault(value)` fallback.
-fn url_decode(input: &str) -> Option<String> {
+pub(crate) fn url_decode(input: &str) -> Option<String> {
     let bytes = input.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut index = 0usize;
