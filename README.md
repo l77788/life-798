@@ -37,6 +37,32 @@
 
 项目采用 Gradle Kotlin DSL、Gradle 9.5、JDK 21、Kotlin 2.4 和 Jetpack Compose。源码通过 Gradle `sourceSets` 直接使用仓库根目录的 `src/main` 和 `src/test`。
 
+### Rust 核心（渐进式重构）
+
+项目正在按「Rust 核心 + Kotlin/Compose 界面」渐进重构，分支为 `rust-refactor`：
+
+- Rust workspace：`rust/Cargo.toml`，核心 crate 为 `rust/water-core`（`cdylib` + `rlib`）。
+- JNI 桥：`src/main/kotlin/com/water/widget/RustCore.kt`，对应 Rust 侧 `rust/water-core/src/jni_bridge.rs`。
+- 已迁移：3.1.11 协议签名（`oct.rs`/`protocol.rs`）、旧版 MD5 签名（`signer.rs`）、任务合并/过滤/拆轮规划（`mission.rs`）。Kotlin 侧 `OctSignature`、`ProtocolSign`、`Signer`、`TaskMissionPlanner` 只保留薄封装与 JSON 适配。
+- Gradle 集成：`cargoBuildHost` 构建 host 动态库供 `testDebugUnitTest` 通过 JNI 调用；`cargoBuildAndroid` 交叉编译 `arm64-v8a` 的 `libwater_core.so` 并在打包时自动打入 APK。`rust/target/` 已忽略。
+
+本地构建 Rust 核心需要：
+
+1. Rust stable 工具链，并安装 Android 目标：`rustup target add aarch64-linux-android`
+2. Android NDK `28.2.13676358`（`sdkmanager "ndk;28.2.13676358"`），并设置 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT`
+3. `cargo` 位于 `PATH` 中（或通过 `CARGO` 指定）
+
+```bash
+# Rust 核心单测
+cargo test --manifest-path rust/Cargo.toml
+
+# 可选：单独构建 host / Android 原生库
+cargo build --release --manifest-path rust/Cargo.toml
+cargo build --release --manifest-path rust/Cargo.toml --target aarch64-linux-android -p water-core
+```
+
+> `cargo test` 在 Windows 上需要可写的 `TMP/TEMP`；Gradle 测试会自动构建 host DLL 并传入 `water.core.lib`。
+
 ### 配置参数
 
 项目中的 API 地址、签名盐值等信息通过 `secrets.properties` 注入，**不会提交到版本控制**。构建前需手动创建：
@@ -58,7 +84,7 @@ GitHub Actions 也需配置同名的 secret；缺少任何发布配置时工作�
 
 Tag 必须等于 `v` 加 `app/build.gradle.kts` 中的 `versionName`，个人版为 `v5.6.2-personal.1`。
 带 `-personal.1` 后缀的版本视为预发布；应用内的更新检查读取 `l77788/life-798` 的 Release，忽略草稿及没有就绪 APK 的 release，预发布默认不提示。
-个人版不依赖 GitHub Actions 构建，使用本地 JDK 21、Gradle 9.5、Android SDK（platform 37.0、build-tools 36.0.0）和自有签名密钥构建即可。
+GitHub Actions 也会安装 Rust 与 NDK 并运行 `cargo test`、Gradle 单测、lint 和签名构建；本地构建使用 JDK 21、Gradle 9.5、Android SDK（platform 37.0、build-tools 36.0.0）、NDK 28.2 和自有签名密钥。
 
 自动任务默认关闭。在“我的 → 任务与更新”启用并允许精确闹钟后生效；重启只重排闹钟，不直接执行任务。
 是否能准时运行仍受系统后台策略影响，可选择解除电池优化。任务不会自动启动饮水设备。
