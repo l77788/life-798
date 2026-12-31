@@ -469,4 +469,39 @@ object RustCore {
         ensureLoaded()
         return nativeAuthRedactorRedact(value)
     }
+
+    private external fun nativeDeviceStatusIsInUse(hasStatus: Boolean, status: Int): Boolean
+
+    private external fun nativeDeviceStatusIsStandby(hasStatus: Boolean, status: Int): Boolean
+
+    private external fun nativeDeviceStatusIsAbnormal(hasStatus: Boolean, status: Int): Boolean
+
+    private external fun nativeDeviceStatusParse(jsonText: String, expectedDid: String): String?
+
+    private external fun nativeTaskNotificationFormat(inputJson: String): String
+
+    fun deviceStatusIsInUse(status: Int?): Boolean {
+        ensureLoaded()
+        return nativeDeviceStatusIsInUse(status != null, status ?: 0)
+    }
+
+    fun deviceStatusIsStandby(status: Int?): Boolean {
+        ensureLoaded()
+        return nativeDeviceStatusIsStandby(status != null, status ?: 0)
+    }
+
+    fun deviceStatusIsAbnormal(status: Int?): Boolean {
+        ensureLoaded()
+        return nativeDeviceStatusIsAbnormal(status != null, status ?: 0)
+    }
+
+    fun deviceStatusParse(jsonText: String, expectedDid: String): String? {
+        ensureLoaded()
+        return nativeDeviceStatusParse(jsonText, expectedDid)
+    }
+
+    fun taskNotificationFormat(inputJson: String): String {
+        ensureLoaded()
+        return nativeTaskNotificationFormat(inputJson)
+    }
 }

@@ -6,11 +6,13 @@ use crate::auth_redactor;
 use crate::daily_sign_in;
 use crate::device_detail;
 use crate::device_id;
+use crate::device_status;
 use crate::oct;
 use crate::mission;
 use crate::protocol;
 use crate::rate_limiter;
 use crate::signer;
+use crate::task_notification;
 use crate::task_protocol;
 use crate::task_pass;
 use crate::token_validity;
@@ -883,4 +885,91 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeAuthRedactorRedact(
     };
     let result = with_auth_tagger(&mut env, |tagger| auth_redactor::redact(&value, tagger));
     to_jstring(&mut env, result)
+}
+
+fn status_option(has_status: jboolean, status: jint) -> Option<i64> {
+    if has_status != 0 {
+        Some(i64::from(status))
+    } else {
+        None
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDeviceStatusIsInUse(
+    _env: JNIEnv,
+    _this: JObject,
+    has_status: jboolean,
+    status: jint,
+) -> jboolean {
+    if device_status::is_in_use(status_option(has_status, status)) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDeviceStatusIsStandby(
+    _env: JNIEnv,
+    _this: JObject,
+    has_status: jboolean,
+    status: jint,
+) -> jboolean {
+    if device_status::is_standby(status_option(has_status, status)) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDeviceStatusIsAbnormal(
+    _env: JNIEnv,
+    _this: JObject,
+    has_status: jboolean,
+    status: jint,
+) -> jboolean {
+    if device_status::is_abnormal(status_option(has_status, status)) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDeviceStatusParse(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    expected_did: JString,
+) -> jstring {
+    let (Some(json_text), Some(expected_did)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &expected_did),
+    ) else {
+        return ptr::null_mut();
+    };
+    match device_status::parse(&json_text, &expected_did) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskNotificationFormat(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    match task_notification::format(&input_json) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
 }
