@@ -22,6 +22,7 @@ pub mod task_pass;
 pub mod task_notification;
 pub mod task_log;
 pub mod task_lease;
+pub mod task_ui;
 pub mod task_run;
 pub mod token_validity;
 pub mod token_import;

@@ -16,6 +16,7 @@ use crate::task_notification;
 use crate::task_log;
 use crate::task_lease;
 use crate::task_run;
+use crate::task_ui;
 use crate::task_protocol;
 use crate::task_pass;
 use crate::token_validity;
@@ -1673,4 +1674,16 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLeaseRelease(
             0
         }
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskUiStateBuild(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, task_ui::build_state(&input_json))
 }

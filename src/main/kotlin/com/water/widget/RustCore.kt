@@ -815,4 +815,11 @@ object RustCore {
         ensureLoaded()
         return nativeTaskLeaseRelease(ownerId, keysJson)
     }
+
+    private external fun nativeTaskUiStateBuild(inputJson: String): String
+
+    fun taskUiStateBuild(inputJson: String): String {
+        ensureLoaded()
+        return nativeTaskUiStateBuild(inputJson)
+    }
 }
