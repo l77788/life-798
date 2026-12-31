@@ -9,6 +9,7 @@ use crate::protocol;
 use crate::signer;
 use crate::task_protocol;
 use crate::task_pass;
+use crate::water_consumption;
 use jni::objects::{JObject, JString};
 use jni::sys::{jboolean, jlong, jstring};
 use jni::sys::jint;
@@ -428,5 +429,170 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountExecutionPlan
             let _ = env.throw_new("java/lang/IllegalArgumentException", message);
             ptr::null_mut()
         }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillIsSupportedPaymentType(
+    _env: JNIEnv,
+    _this: JObject,
+    payment_type: jint,
+) -> jboolean {
+    if water_consumption::is_supported_payment_type(i64::from(payment_type)) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillIsWaterBillRecord(
+    mut env: JNIEnv,
+    _this: JObject,
+    record_json: JString,
+) -> jboolean {
+    let Some(record_json) = read_string(&mut env, &record_json) else {
+        return 0;
+    };
+    if water_consumption::is_water_bill_record_json(&record_json) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillRecordKeys(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jstring {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, water_consumption::bill_record_keys(&json_text))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillLatestSince(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    since_millis: jlong,
+    expected_device_id: JString,
+    excluded_keys_json: JString,
+    include_zero: jboolean,
+) -> jstring {
+    let (Some(json_text), Some(expected_device_id), Some(excluded_keys_json)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &expected_device_id),
+        read_string(&mut env, &excluded_keys_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match water_consumption::bill_latest_since(
+        &json_text,
+        since_millis,
+        &expected_device_id,
+        &excluded_keys_json,
+        include_zero != 0,
+    ) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillFromViewFull(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    bill_id: JString,
+    since_millis: jlong,
+    expected_device_id: JString,
+    include_zero: jboolean,
+) -> jstring {
+    let (Some(json_text), Some(bill_id), Some(expected_device_id)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &bill_id),
+        read_string(&mut env, &expected_device_id),
+    ) else {
+        return ptr::null_mut();
+    };
+    match water_consumption::bill_from_view_full(
+        &json_text,
+        &bill_id,
+        since_millis,
+        &expected_device_id,
+        include_zero != 0,
+    ) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillSettledIdSince(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    since_millis: jlong,
+    expected_device_id: JString,
+    excluded_keys_json: JString,
+) -> jstring {
+    let (Some(json_text), Some(expected_device_id), Some(excluded_keys_json)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &expected_device_id),
+        read_string(&mut env, &excluded_keys_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match water_consumption::bill_settled_id_since(
+        &json_text,
+        since_millis,
+        &expected_device_id,
+        &excluded_keys_json,
+    ) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterConsumptionRecordKeys(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jstring {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, water_consumption::score_record_keys(&json_text))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterConsumptionLatestSince(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    since_millis: jlong,
+    expected_device_id: JString,
+    excluded_keys_json: JString,
+) -> jstring {
+    let (Some(json_text), Some(expected_device_id), Some(excluded_keys_json)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &expected_device_id),
+        read_string(&mut env, &excluded_keys_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match water_consumption::score_latest_since(
+        &json_text,
+        since_millis,
+        &expected_device_id,
+        &excluded_keys_json,
+    ) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
     }
 }

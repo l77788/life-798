@@ -14,3 +14,4 @@ pub mod protocol;
 pub mod signer;
 pub mod task_protocol;
 pub mod task_pass;
+pub mod water_consumption;

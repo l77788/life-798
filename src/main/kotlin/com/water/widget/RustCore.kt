@@ -115,6 +115,44 @@ object RustCore {
 
     private external fun nativeAccountExecutionPlan(accountsJson: String): String
 
+    private external fun nativeWaterBillIsSupportedPaymentType(paymentType: Int): Boolean
+
+    private external fun nativeWaterBillIsWaterBillRecord(recordJson: String): Boolean
+
+    private external fun nativeWaterBillRecordKeys(jsonText: String): String
+
+    private external fun nativeWaterBillLatestSince(
+        jsonText: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        excludedKeysJson: String,
+        includeZero: Boolean
+    ): String?
+
+    private external fun nativeWaterBillFromViewFull(
+        jsonText: String,
+        billId: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        includeZero: Boolean
+    ): String?
+
+    private external fun nativeWaterBillSettledIdSince(
+        jsonText: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        excludedKeysJson: String
+    ): String?
+
+    private external fun nativeWaterConsumptionRecordKeys(jsonText: String): String
+
+    private external fun nativeWaterConsumptionLatestSince(
+        jsonText: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        excludedKeysJson: String
+    ): String?
+
     fun octSign(payload: String, keySource: String, endpoint: String, bucketSeconds: Long): String {
         ensureLoaded()
         return nativeOctSign(payload, keySource, endpoint, bucketSeconds)
@@ -224,5 +262,79 @@ object RustCore {
     fun accountExecutionPlan(accountsJson: String): String {
         ensureLoaded()
         return nativeAccountExecutionPlan(accountsJson)
+    }
+
+    private fun excludedKeysJson(excludedRecordKeys: Set<String>): String {
+        val arr = org.json.JSONArray()
+        for (key in excludedRecordKeys) arr.put(key)
+        return arr.toString()
+    }
+
+    fun waterBillIsSupportedPaymentType(paymentType: Int): Boolean {
+        ensureLoaded()
+        return nativeWaterBillIsSupportedPaymentType(paymentType)
+    }
+
+    fun waterBillIsWaterBillRecord(recordJson: String): Boolean {
+        ensureLoaded()
+        return nativeWaterBillIsWaterBillRecord(recordJson)
+    }
+
+    fun waterBillRecordKeys(jsonText: String): String {
+        ensureLoaded()
+        return nativeWaterBillRecordKeys(jsonText)
+    }
+
+    fun waterBillLatestSince(
+        jsonText: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        excludedRecordKeys: Set<String>,
+        includeZero: Boolean
+    ): String? {
+        ensureLoaded()
+        return nativeWaterBillLatestSince(
+            jsonText, sinceMillis, expectedDeviceId, excludedKeysJson(excludedRecordKeys), includeZero
+        )
+    }
+
+    fun waterBillFromViewFull(
+        jsonText: String,
+        billId: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        includeZero: Boolean
+    ): String? {
+        ensureLoaded()
+        return nativeWaterBillFromViewFull(jsonText, billId, sinceMillis, expectedDeviceId, includeZero)
+    }
+
+    fun waterBillSettledIdSince(
+        jsonText: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        excludedRecordKeys: Set<String>
+    ): String? {
+        ensureLoaded()
+        return nativeWaterBillSettledIdSince(
+            jsonText, sinceMillis, expectedDeviceId, excludedKeysJson(excludedRecordKeys)
+        )
+    }
+
+    fun waterConsumptionRecordKeys(jsonText: String): String {
+        ensureLoaded()
+        return nativeWaterConsumptionRecordKeys(jsonText)
+    }
+
+    fun waterConsumptionLatestSince(
+        jsonText: String,
+        sinceMillis: Long,
+        expectedDeviceId: String,
+        excludedRecordKeys: Set<String>
+    ): String? {
+        ensureLoaded()
+        return nativeWaterConsumptionLatestSince(
+            jsonText, sinceMillis, expectedDeviceId, excludedKeysJson(excludedRecordKeys)
+        )
     }
 }
