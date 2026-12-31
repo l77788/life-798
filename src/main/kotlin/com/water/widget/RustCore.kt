@@ -634,4 +634,113 @@ object RustCore {
         ensureLoaded()
         return nativeWidgetPaletteWithOpacity(color, percent)
     }
+
+    private external fun nativeWalletParseWallets(responseJson: String): String
+
+    private external fun nativeWalletDashboardBalance(responseJson: String, endpointId: String): String
+
+    private external fun nativeWalletParseProducts(responseJson: String): String
+
+    private external fun nativeWalletParseOrderId(responseJson: String): String
+
+    private external fun nativeWalletParsePaymentString(responseJson: String): String
+
+    private external fun nativeWalletRechargeStatus(responseJson: String, orderId: String): Int
+
+    private external fun nativeWalletNormalizeRechargeText(text: String): String
+
+    private external fun nativeWalletDisplayDescription(name: String, description: String): String?
+
+    private external fun nativeWalletHasDiscount(
+        price: Double,
+        hasOriginal: Boolean,
+        originalPrice: Double
+    ): Boolean
+
+    private external fun nativeWalletParseAlipayResult(resultJson: String): String
+
+    private external fun nativeScoreExchangeRequestBody(endpointId: String, score: Int): String
+
+    private external fun nativeScoreExchangeTotalScore(unitScore: Int, quantity: Int, available: Int): String
+
+    private external fun nativeScoreExchangeAvailableScore(responseJson: String): Int
+
+    private external fun nativeScoreExchangeBillId(responseJson: String): String
+
+    private external fun nativeScoreExchangeIsCompleted(responseJson: String, expectedBillId: String): Boolean
+
+    fun walletParseWallets(responseJson: String): String {
+        ensureLoaded()
+        return nativeWalletParseWallets(responseJson)
+    }
+
+    fun walletDashboardBalance(responseJson: String, endpointId: String): String {
+        ensureLoaded()
+        return nativeWalletDashboardBalance(responseJson, endpointId)
+    }
+
+    fun walletParseProducts(responseJson: String): String {
+        ensureLoaded()
+        return nativeWalletParseProducts(responseJson)
+    }
+
+    fun walletParseOrderId(responseJson: String): String {
+        ensureLoaded()
+        return nativeWalletParseOrderId(responseJson)
+    }
+
+    fun walletParsePaymentString(responseJson: String): String {
+        ensureLoaded()
+        return nativeWalletParsePaymentString(responseJson)
+    }
+
+    fun walletRechargeStatus(responseJson: String, orderId: String): Int {
+        ensureLoaded()
+        return nativeWalletRechargeStatus(responseJson, orderId)
+    }
+
+    fun walletNormalizeRechargeText(text: String): String {
+        ensureLoaded()
+        return nativeWalletNormalizeRechargeText(text)
+    }
+
+    fun walletDisplayDescription(name: String, description: String): String? {
+        ensureLoaded()
+        return nativeWalletDisplayDescription(name, description)
+    }
+
+    fun walletHasDiscount(price: Double, originalPrice: Double?): Boolean {
+        ensureLoaded()
+        return nativeWalletHasDiscount(price, originalPrice != null, originalPrice ?: 0.0)
+    }
+
+    fun walletParseAlipayResult(resultJson: String): String {
+        ensureLoaded()
+        return nativeWalletParseAlipayResult(resultJson)
+    }
+
+    fun scoreExchangeRequestBody(endpointId: String, score: Int): String {
+        ensureLoaded()
+        return nativeScoreExchangeRequestBody(endpointId, score)
+    }
+
+    fun scoreExchangeTotalScore(unitScore: Int, quantity: Int, available: Int): String {
+        ensureLoaded()
+        return nativeScoreExchangeTotalScore(unitScore, quantity, available)
+    }
+
+    fun scoreExchangeAvailableScore(responseJson: String): Int {
+        ensureLoaded()
+        return nativeScoreExchangeAvailableScore(responseJson)
+    }
+
+    fun scoreExchangeBillId(responseJson: String): String {
+        ensureLoaded()
+        return nativeScoreExchangeBillId(responseJson)
+    }
+
+    fun scoreExchangeIsCompleted(responseJson: String, expectedBillId: String): Boolean {
+        ensureLoaded()
+        return nativeScoreExchangeIsCompleted(responseJson, expectedBillId)
+    }
 }

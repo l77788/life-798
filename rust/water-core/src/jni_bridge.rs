@@ -21,6 +21,7 @@ use crate::token_validity;
 use crate::token_import;
 use crate::water_consumption;
 use crate::water_estimate;
+use crate::wallet;
 use crate::widget_palette;
 use jni::objects::{JLongArray, JObject, JString, JValue};
 use jni::sys::{jboolean, jdouble, jint, jlong, jlongArray, jstring};
@@ -1247,4 +1248,245 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetPaletteWithOpa
     percent: jint,
 ) -> jint {
     widget_palette::with_opacity(color, percent)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletParseWallets(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+) -> jstring {
+    let Some(response_json) = read_string(&mut env, &response_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, wallet::parse_wallets(&response_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletDashboardBalance(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+    endpoint_id: JString,
+) -> jstring {
+    let (Some(response_json), Some(endpoint_id)) = (
+        read_string(&mut env, &response_json),
+        read_string(&mut env, &endpoint_id),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, wallet::dashboard_balance(&response_json, &endpoint_id))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletParseProducts(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+) -> jstring {
+    let Some(response_json) = read_string(&mut env, &response_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, wallet::parse_products(&response_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletParseOrderId(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+) -> jstring {
+    let Some(response_json) = read_string(&mut env, &response_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, wallet::parse_order_id(&response_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletParsePaymentString(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+) -> jstring {
+    let Some(response_json) = read_string(&mut env, &response_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, wallet::parse_payment_string(&response_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletRechargeStatus(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+    order_id: JString,
+) -> jint {
+    let (Some(response_json), Some(order_id)) = (
+        read_string(&mut env, &response_json),
+        read_string(&mut env, &order_id),
+    ) else {
+        return 0;
+    };
+    match wallet::recharge_status(&response_json, &order_id) {
+        Ok(status) => status as jint,
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletNormalizeRechargeText(
+    mut env: JNIEnv,
+    _this: JObject,
+    text: JString,
+) -> jstring {
+    let Some(text) = read_string(&mut env, &text) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, wallet::normalize_recharge_text(&text))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletDisplayDescription(
+    mut env: JNIEnv,
+    _this: JObject,
+    name: JString,
+    description: JString,
+) -> jstring {
+    let (Some(name), Some(description)) = (
+        read_string(&mut env, &name),
+        read_string(&mut env, &description),
+    ) else {
+        return ptr::null_mut();
+    };
+    match wallet::display_description(&name, &description) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletHasDiscount(
+    _env: JNIEnv,
+    _this: JObject,
+    price: jdouble,
+    has_original: jboolean,
+    original_price: jdouble,
+) -> jboolean {
+    let original = if has_original != 0 {
+        Some(original_price)
+    } else {
+        None
+    };
+    if wallet::has_discount(price, original) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletParseAlipayResult(
+    mut env: JNIEnv,
+    _this: JObject,
+    result_json: JString,
+) -> jstring {
+    let Some(result_json) = read_string(&mut env, &result_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, wallet::parse_alipay_result(&result_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreExchangeRequestBody(
+    mut env: JNIEnv,
+    _this: JObject,
+    endpoint_id: JString,
+    score: jint,
+) -> jstring {
+    let Some(endpoint_id) = read_string(&mut env, &endpoint_id) else {
+        return ptr::null_mut();
+    };
+    jstring_result(
+        &mut env,
+        wallet::score_request_body(&endpoint_id, i64::from(score)),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreExchangeTotalScore(
+    mut env: JNIEnv,
+    _this: JObject,
+    unit_score: jint,
+    quantity: jint,
+    available: jint,
+) -> jstring {
+    match wallet::score_total(
+        i64::from(unit_score),
+        i64::from(quantity),
+        i64::from(available),
+    ) {
+        Some(total) => to_jstring(&mut env, total.to_string()),
+        None => to_jstring(&mut env, "null".to_string()),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreExchangeAvailableScore(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+) -> jint {
+    let Some(response_json) = read_string(&mut env, &response_json) else {
+        return 0;
+    };
+    match wallet::score_available(&response_json) {
+        Ok(value) => value as jint,
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreExchangeBillId(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+) -> jstring {
+    let Some(response_json) = read_string(&mut env, &response_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, wallet::score_bill_id(&response_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreExchangeIsCompleted(
+    mut env: JNIEnv,
+    _this: JObject,
+    response_json: JString,
+    expected_bill_id: JString,
+) -> jboolean {
+    let (Some(response_json), Some(expected_bill_id)) = (
+        read_string(&mut env, &response_json),
+        read_string(&mut env, &expected_bill_id),
+    ) else {
+        return 0;
+    };
+    match wallet::score_is_completed(&response_json, &expected_bill_id) {
+        Ok(value) => {
+            if value {
+                1
+            } else {
+                0
+            }
+        }
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            0
+        }
+    }
 }

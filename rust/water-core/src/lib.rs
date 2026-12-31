@@ -27,3 +27,4 @@ pub mod token_import;
 pub mod water_consumption;
 pub mod water_estimate;
 pub mod widget_palette;
+pub mod wallet;
