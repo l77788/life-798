@@ -3,12 +3,14 @@
 use crate::account_planner;
 use crate::daily_sign_in;
 use crate::device_detail;
+use crate::device_id;
 use crate::oct;
 use crate::mission;
 use crate::protocol;
 use crate::signer;
 use crate::task_protocol;
 use crate::task_pass;
+use crate::token_validity;
 use crate::water_consumption;
 use jni::objects::{JObject, JString};
 use jni::sys::{jboolean, jlong, jstring};
@@ -595,4 +597,28 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterConsumptionLate
         Some(value) => to_jstring(&mut env, value),
         None => ptr::null_mut(),
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDeviceIdNormalize(
+    mut env: JNIEnv,
+    _this: JObject,
+    raw: JString,
+) -> jstring {
+    let Some(raw) = read_string(&mut env, &raw) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, device_id::normalize(&raw))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTokenValidityFrom(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jstring {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, token_validity::from_json(&json_text).to_string())
 }

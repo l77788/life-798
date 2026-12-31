@@ -153,6 +153,10 @@ object RustCore {
         excludedKeysJson: String
     ): String?
 
+    private external fun nativeDeviceIdNormalize(raw: String): String
+
+    private external fun nativeTokenValidityFrom(jsonText: String): String
+
     fun octSign(payload: String, keySource: String, endpoint: String, bucketSeconds: Long): String {
         ensureLoaded()
         return nativeOctSign(payload, keySource, endpoint, bucketSeconds)
@@ -336,5 +340,15 @@ object RustCore {
         return nativeWaterConsumptionLatestSince(
             jsonText, sinceMillis, expectedDeviceId, excludedKeysJson(excludedRecordKeys)
         )
+    }
+
+    fun deviceIdNormalize(raw: String): String {
+        ensureLoaded()
+        return nativeDeviceIdNormalize(raw)
+    }
+
+    fun tokenValidityFrom(jsonText: String): String {
+        ensureLoaded()
+        return nativeTokenValidityFrom(jsonText)
     }
 }

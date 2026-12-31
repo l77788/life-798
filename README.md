@@ -43,7 +43,7 @@
 
 - Rust workspace：`rust/Cargo.toml`，核心 crate 为 `rust/water-core`（`cdylib` + `rlib`）。
 - JNI 桥：`src/main/kotlin/com/water/widget/RustCore.kt`，对应 Rust 侧 `rust/water-core/src/jni_bridge.rs`。
-- 已迁移：3.1.11 协议签名（`oct.rs`/`protocol.rs`）、旧版 MD5 签名（`signer.rs`）、任务合并/过滤/拆轮规划（`mission.rs`）、每日签到与连签奖励规划（`daily_sign_in.rs`）、设备详情/位置解析与错误文案（`device_detail.rs`）、任务请求体与失败分类（`task_protocol.rs`）、多轮任务复查与阻塞键规划（`task_pass.rs`）、账户并发通道划分（`account_planner.rs`）、账单/积分流水饮水消费识别与结算解析（`water_consumption.rs`）。Kotlin 侧对应类只保留数据类、展示属性与 JSON/JNI 适配。
+- 已迁移：3.1.11 协议签名（`oct.rs`/`protocol.rs`）、旧版 MD5 签名（`signer.rs`）、任务合并/过滤/拆轮规划（`mission.rs`）、每日签到与连签奖励规划（`daily_sign_in.rs`）、设备详情/位置解析与错误文案（`device_detail.rs`）、任务请求体与失败分类（`task_protocol.rs`）、多轮任务复查与阻塞键规划（`task_pass.rs`）、账户并发通道划分（`account_planner.rs`）、账单/积分流水饮水消费识别与结算解析（`water_consumption.rs`）、扫码/URL 设备编号解析（`device_id.rs`）、Token 有效性分类（`token_validity.rs`）。Kotlin 侧对应类只保留数据类、展示属性与 JSON/JNI 适配。
 - Gradle 集成：`cargoBuildHost` 构建 host 动态库供 `testDebugUnitTest` 通过 JNI 调用；`cargoBuildAndroid` 交叉编译 `arm64-v8a` 的 `libwater_core.so` 并在打包时自动打入 APK。`rust/target/` 已忽略。
 
 本地构建 Rust 核心需要：
