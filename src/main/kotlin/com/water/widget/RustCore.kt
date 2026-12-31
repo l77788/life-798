@@ -65,6 +65,38 @@ object RustCore {
         maxItems: Int
     ): String
 
+    private external fun nativeDailySignInPlan(
+        weekMask: Int,
+        weekDay: Int,
+        adId: String,
+        score: Int,
+        rulesJson: String
+    ): String
+
+    private external fun nativeDeviceDetailParse(jsonText: String, fallbackId: String): String?
+
+    private external fun nativeDeviceDetailErrorMessage(jsonText: String, err: String): String
+
+    private external fun nativeTaskMissionBody(adId: String, score: Int, platform: String): String
+
+    private external fun nativeTaskSignInBody(
+        adId: String,
+        weekDay: Int,
+        baseScore: Int,
+        platform: String
+    ): String
+
+    private external fun nativeTaskIsVersionBlockedFailure(jsonText: String): Boolean
+
+    private external fun nativeTaskShouldSkipRemainingRounds(jsonText: String): Boolean
+
+    private external fun nativeTaskFailure(
+        jsonText: String,
+        errorText: String,
+        hasError: Boolean,
+        token: String
+    ): String
+
     fun octSign(payload: String, keySource: String, endpoint: String, bucketSeconds: Long): String {
         ensureLoaded()
         return nativeOctSign(payload, keySource, endpoint, bucketSeconds)
@@ -106,5 +138,45 @@ object RustCore {
     fun taskBuildWork(missionsJson: String, doneCountJson: String, maxItems: Int): String {
         ensureLoaded()
         return nativeTaskBuildWork(missionsJson, doneCountJson, maxItems)
+    }
+
+    fun dailySignInPlan(weekMask: Int, weekDay: Int, adId: String, score: Int, rulesJson: String): String {
+        ensureLoaded()
+        return nativeDailySignInPlan(weekMask, weekDay, adId, score, rulesJson)
+    }
+
+    fun deviceDetailParse(jsonText: String, fallbackId: String): String? {
+        ensureLoaded()
+        return nativeDeviceDetailParse(jsonText, fallbackId)
+    }
+
+    fun deviceDetailErrorMessage(jsonText: String, err: String): String {
+        ensureLoaded()
+        return nativeDeviceDetailErrorMessage(jsonText, err)
+    }
+
+    fun taskMissionBody(adId: String, score: Int, platform: String): String {
+        ensureLoaded()
+        return nativeTaskMissionBody(adId, score, platform)
+    }
+
+    fun taskSignInBody(adId: String, weekDay: Int, baseScore: Int, platform: String): String {
+        ensureLoaded()
+        return nativeTaskSignInBody(adId, weekDay, baseScore, platform)
+    }
+
+    fun taskIsVersionBlockedFailure(jsonText: String): Boolean {
+        ensureLoaded()
+        return nativeTaskIsVersionBlockedFailure(jsonText)
+    }
+
+    fun taskShouldSkipRemainingRounds(jsonText: String): Boolean {
+        ensureLoaded()
+        return nativeTaskShouldSkipRemainingRounds(jsonText)
+    }
+
+    fun taskFailure(jsonText: String, errorText: String, hasError: Boolean, token: String): String {
+        ensureLoaded()
+        return nativeTaskFailure(jsonText, errorText, hasError, token)
     }
 }

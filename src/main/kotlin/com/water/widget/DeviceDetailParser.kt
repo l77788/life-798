@@ -9,40 +9,21 @@ data class DeviceLookupInfo(
     val location: String = ""
 )
 
+/**
+ * 设备展示信息解析。解析与错误文案逻辑已迁移到 Rust
+ * （`rust/water-core/src/device_detail.rs`），本类只做 JNI 适配。
+ */
 object DeviceDetailParser {
     fun parse(json: JSONObject?, fallbackId: String): DeviceLookupInfo? {
-        if (json == null || json.optInt("code", -999) != 0) return null
-        val device = json.optJSONObject("data")?.optJSONObject("device") ?: return null
-        val id = clean(device.optString("id", "")).ifBlank { fallbackId.trim() }
-        if (id.isBlank()) return null
-        val name = clean(device.optString("name", ""))
-        val epName = clean(device.optJSONObject("ep")?.optString("name", "").orEmpty())
-        val addrDetail = clean(device.optJSONObject("addr")?.optString("detail", "").orEmpty())
-        val location = when {
-            epName.isBlank() -> addrDetail
-            addrDetail.isBlank() -> epName
-            addrDetail.contains(epName) -> addrDetail
-            epName.contains(addrDetail) -> epName
-            else -> "$epName · $addrDetail"
-        }
-        return DeviceLookupInfo(id = id, name = name, location = location)
+        val raw = RustCore.deviceDetailParse(json?.toString().orEmpty(), fallbackId) ?: return null
+        val obj = JSONObject(raw)
+        return DeviceLookupInfo(
+            id = obj.getString("id"),
+            name = obj.getString("name"),
+            location = obj.optString("location", "")
+        )
     }
 
-    fun errorMessage(json: JSONObject?, err: String?): String {
-        if (json != null) {
-            val code = json.optInt("code", -999)
-            if (code == -99) return "登录已过期，请重新登录"
-            if (code != 0) {
-                val msg = clean(json.optString("msg", ""))
-                return msg.ifBlank { "code=$code" }
-            }
-        }
-        return err?.takeIf(String::isNotBlank) ?: "未查到设备信息"
-    }
-
-    private fun clean(raw: String): String =
-        raw.replace("&amp;", "&")
-            .replace("&#38;", "&")
-            .replace("amp;", "")
-            .trim()
+    fun errorMessage(json: JSONObject?, err: String?): String =
+        RustCore.deviceDetailErrorMessage(json?.toString().orEmpty(), err.orEmpty())
 }

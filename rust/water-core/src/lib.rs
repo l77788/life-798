@@ -4,8 +4,11 @@
 //! live in `OctSignature.kt`, `ProtocolSign.kt` and `Signer.java`.
 
 pub mod crypto;
+pub mod daily_sign_in;
+pub mod device_detail;
 pub mod jni_bridge;
 pub mod mission;
 pub mod oct;
 pub mod protocol;
 pub mod signer;
+pub mod task_protocol;

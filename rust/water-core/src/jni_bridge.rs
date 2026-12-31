@@ -1,11 +1,14 @@
 //! JNI exports consumed by `com.water.widget.RustCore`.
 
+use crate::daily_sign_in;
+use crate::device_detail;
 use crate::oct;
 use crate::mission;
 use crate::protocol;
 use crate::signer;
+use crate::task_protocol;
 use jni::objects::{JObject, JString};
-use jni::sys::{jlong, jstring};
+use jni::sys::{jboolean, jlong, jstring};
 use jni::sys::jint;
 use jni::JNIEnv;
 use std::ptr;
@@ -170,4 +173,165 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskBuildWork(
             ptr::null_mut()
         }
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDailySignInPlan(
+    mut env: JNIEnv,
+    _this: JObject,
+    week_mask: jint,
+    week_day: jint,
+    ad_id: JString,
+    score: jint,
+    rules_json: JString,
+) -> jstring {
+    let (Some(ad_id), Some(rules_json)) = (
+        read_string(&mut env, &ad_id),
+        read_string(&mut env, &rules_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match daily_sign_in::plan(week_mask, week_day, Some(&ad_id), score, &rules_json) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDeviceDetailParse(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    fallback_id: JString,
+) -> jstring {
+    let (Some(json_text), Some(fallback_id)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &fallback_id),
+    ) else {
+        return ptr::null_mut();
+    };
+    match device_detail::parse(&json_text, &fallback_id) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDeviceDetailErrorMessage(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    err: JString,
+) -> jstring {
+    let (Some(json_text), Some(err)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &err),
+    ) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, device_detail::error_message(&json_text, &err))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskMissionBody(
+    mut env: JNIEnv,
+    _this: JObject,
+    ad_id: JString,
+    score: jint,
+    platform: JString,
+) -> jstring {
+    let (Some(ad_id), Some(platform)) = (
+        read_string(&mut env, &ad_id),
+        read_string(&mut env, &platform),
+    ) else {
+        return ptr::null_mut();
+    };
+    match task_protocol::mission_body(&ad_id, score, &platform) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskSignInBody(
+    mut env: JNIEnv,
+    _this: JObject,
+    ad_id: JString,
+    week_day: jint,
+    base_score: jint,
+    platform: JString,
+) -> jstring {
+    let (Some(ad_id), Some(platform)) = (
+        read_string(&mut env, &ad_id),
+        read_string(&mut env, &platform),
+    ) else {
+        return ptr::null_mut();
+    };
+    match task_protocol::sign_in_body(&ad_id, week_day, base_score, &platform) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskIsVersionBlockedFailure(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jboolean {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return 0;
+    };
+    if task_protocol::is_version_blocked_failure(&json_text) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskShouldSkipRemainingRounds(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jboolean {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return 0;
+    };
+    if task_protocol::should_skip_remaining_rounds(&json_text) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskFailure(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    error_text: JString,
+    has_error: jboolean,
+    token: JString,
+) -> jstring {
+    let (Some(json_text), Some(error_text), Some(token)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &error_text),
+        read_string(&mut env, &token),
+    ) else {
+        return ptr::null_mut();
+    };
+    to_jstring(
+        &mut env,
+        task_protocol::failure(&json_text, &error_text, has_error != 0, &token),
+    )
 }
