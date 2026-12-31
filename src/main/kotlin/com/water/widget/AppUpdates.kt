@@ -11,22 +11,43 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+/**
+ * 应用发布版本号（如 `v5.6.2-personal.1`）。
+ *
+ * 解析与排序规则已迁移到 Rust（`rust/water-core/src/app_updates.rs`），
+ * 本类保留字段与 JSON/JNI 适配。
+ */
 data class ReleaseVersion(val major: Long, val minor: Long, val patch: Long, val suffix: String?, val revision: Long) : Comparable<ReleaseVersion> {
     override fun compareTo(other: ReleaseVersion): Int =
-        compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch },
-            { if (it.suffix == null) 1 else 0 }, { it.suffix.orEmpty() }, { it.revision })
+        RustCore.appUpdatesCompareVersions(toJson().toString(), other.toJson().toString())
+
+    internal fun toJson(): JSONObject = JSONObject()
+        .put("major", major)
+        .put("minor", minor)
+        .put("patch", patch)
+        .put("suffix", suffix ?: JSONObject.NULL)
+        .put("revision", revision)
 
     companion object {
-        private val pattern = Regex("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-(personal|alpha|beta|rc)\\.(\\d+))?$")
         fun parse(value: String): ReleaseVersion? {
-            val parts = pattern.matchEntire(value)?.groupValues ?: return null
-            return ReleaseVersion(parts[1].toLongOrNull() ?: return null,
-                parts[2].toLongOrNull() ?: return null, parts[3].toLongOrNull() ?: return null,
-                parts[4].ifBlank { null }, parts[5].ifBlank { "0" }.toLongOrNull() ?: return null)
+            val raw = RustCore.appUpdatesParseVersion(value) ?: return null
+            return fromJson(JSONObject(raw))
+        }
+
+        internal fun fromJson(obj: JSONObject): ReleaseVersion {
+            val suffix = if (obj.isNull("suffix")) null else obj.optString("suffix", "").ifBlank { null }
+            return ReleaseVersion(
+                major = obj.getLong("major"),
+                minor = obj.getLong("minor"),
+                patch = obj.getLong("patch"),
+                suffix = suffix,
+                revision = obj.getLong("revision")
+            )
         }
     }
 }
@@ -45,25 +66,18 @@ object AppUpdates {
     fun includePrereleases(context: Context) = prefs(context).getBoolean("prereleases", false)
 
     fun shouldCheck(policy: UpdatePolicy, now: Long, last: Long) =
-        policy != UpdatePolicy.OFF && (last == 0L || now < last || now - last >= policy.interval)
+        RustCore.appUpdatesShouldCheck(policy.name, now, last)
 
-    fun newest(releases: JSONArray, includePrereleases: Boolean): AppRelease? =
-        (0 until releases.length()).mapNotNull { index ->
-            val item = releases.optJSONObject(index) ?: return@mapNotNull null
-            if (item.optBoolean("draft")) return@mapNotNull null
-            val tag = item.optString("tag_name")
-            val version = ReleaseVersion.parse(tag) ?: return@mapNotNull null
-            val preview = item.optBoolean("prerelease") || version.suffix != null
-            if (preview && !includePrereleases) return@mapNotNull null
-            val assets = item.optJSONArray("assets") ?: return@mapNotNull null
-            val ready = (0 until assets.length()).any { assetIndex ->
-                assets.optJSONObject(assetIndex)?.let {
-                    it.optString("name") == "WaterWidget-$tag-release.apk" && it.optLong("size") > 0 &&
-                        it.optString("state", "uploaded") == "uploaded"
-                } == true
-            }
-            if (!ready) null else AppRelease(tag, version, item.optString("body").take(8000), preview)
-        }.maxByOrNull { it.version }
+    fun newest(releases: JSONArray, includePrereleases: Boolean): AppRelease? {
+        val raw = RustCore.appUpdatesNewest(releases.toString(), includePrereleases) ?: return null
+        val obj = JSONObject(raw)
+        return AppRelease(
+            tag = obj.getString("tag"),
+            version = ReleaseVersion.fromJson(obj.getJSONObject("version")),
+            notes = obj.optString("notes", ""),
+            prerelease = obj.getBoolean("prerelease")
+        )
+    }
 
     suspend fun fetch(includePrereleases: Boolean): AppRelease? = withContext(Dispatchers.IO) {
         val connection = URL(API_URL).openConnection() as HttpURLConnection

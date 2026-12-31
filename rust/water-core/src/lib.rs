@@ -4,6 +4,7 @@
 //! live in `OctSignature.kt`, `ProtocolSign.kt` and `Signer.java`.
 
 pub mod account_planner;
+pub mod app_updates;
 pub mod crypto;
 pub mod daily_sign_in;
 pub mod device_detail;

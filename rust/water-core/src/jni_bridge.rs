@@ -1,6 +1,7 @@
 //! JNI exports consumed by `com.water.widget.RustCore`.
 
 use crate::account_planner;
+use crate::app_updates;
 use crate::daily_sign_in;
 use crate::device_detail;
 use crate::device_id;
@@ -703,5 +704,70 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeRateLimiterReserve(
     match result {
         Ok(array) => array.into_raw(),
         Err(_) => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAppUpdatesParseVersion(
+    mut env: JNIEnv,
+    _this: JObject,
+    value: JString,
+) -> jstring {
+    let Some(value) = read_string(&mut env, &value) else {
+        return ptr::null_mut();
+    };
+    match app_updates::parse_version_json(&value) {
+        Some(json) => to_jstring(&mut env, json),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAppUpdatesCompareVersions(
+    mut env: JNIEnv,
+    _this: JObject,
+    left_json: JString,
+    right_json: JString,
+) -> jint {
+    let (Some(left_json), Some(right_json)) = (
+        read_string(&mut env, &left_json),
+        read_string(&mut env, &right_json),
+    ) else {
+        return 0;
+    };
+    app_updates::compare_versions_json(&left_json, &right_json).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAppUpdatesNewest(
+    mut env: JNIEnv,
+    _this: JObject,
+    releases_json: JString,
+    include_prereleases: jboolean,
+) -> jstring {
+    let Some(releases_json) = read_string(&mut env, &releases_json) else {
+        return ptr::null_mut();
+    };
+    match app_updates::newest(&releases_json, include_prereleases != 0) {
+        Some(value) => to_jstring(&mut env, value),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAppUpdatesShouldCheck(
+    mut env: JNIEnv,
+    _this: JObject,
+    policy: JString,
+    now: jlong,
+    last: jlong,
+) -> jboolean {
+    let Some(policy) = read_string(&mut env, &policy) else {
+        return 0;
+    };
+    if app_updates::should_check(&policy, now, last) {
+        1
+    } else {
+        0
     }
 }

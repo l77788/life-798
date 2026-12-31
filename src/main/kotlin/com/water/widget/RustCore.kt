@@ -396,4 +396,35 @@ object RustCore {
         ensureLoaded()
         return nativeRateLimiterReserve(hasPrevious, previousAllowedAt, nowMillis, minimumIntervalMillis)
     }
+
+    private external fun nativeAppUpdatesParseVersion(value: String): String?
+
+    private external fun nativeAppUpdatesCompareVersions(leftJson: String, rightJson: String): Int
+
+    private external fun nativeAppUpdatesNewest(
+        releasesJson: String,
+        includePrereleases: Boolean
+    ): String?
+
+    private external fun nativeAppUpdatesShouldCheck(policy: String, now: Long, last: Long): Boolean
+
+    fun appUpdatesParseVersion(value: String): String? {
+        ensureLoaded()
+        return nativeAppUpdatesParseVersion(value)
+    }
+
+    fun appUpdatesCompareVersions(leftJson: String, rightJson: String): Int {
+        ensureLoaded()
+        return nativeAppUpdatesCompareVersions(leftJson, rightJson)
+    }
+
+    fun appUpdatesNewest(releasesJson: String, includePrereleases: Boolean): String? {
+        ensureLoaded()
+        return nativeAppUpdatesNewest(releasesJson, includePrereleases)
+    }
+
+    fun appUpdatesShouldCheck(policy: String, now: Long, last: Long): Boolean {
+        ensureLoaded()
+        return nativeAppUpdatesShouldCheck(policy, now, last)
+    }
 }
