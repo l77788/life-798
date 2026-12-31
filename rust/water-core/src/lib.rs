@@ -34,6 +34,8 @@ pub mod token_import;
 pub mod usage_ledger;
 pub mod use_score;
 pub mod water_consumption;
+pub mod water_service;
+pub mod diag_repeat;
 pub mod water_bill_log;
 pub mod water_estimate;
 pub mod widget_palette;

@@ -570,14 +570,11 @@ public class WaterService extends Service {
     }
 
     static long nextPollDelayMillis(long elapsedMillis, int fastPolls) {
-        return fastPolls > 0 || elapsedMillis < FAST_POLL_WINDOW_MILLIS
-                ? FAST_POLL_INTERVAL_MILLIS : POLL_INTERVAL_MILLIS;
+        return RustCore.INSTANCE.waterNextPollDelayMillis(elapsedMillis, fastPolls);
     }
 
     static long scoreSinceMillis(long startedAt, boolean baselineCaptured) {
-        // Without a snapshot, second-resolution records from the start second are ambiguous.
-        // Let the bill path resolve those instead of attributing a previous session's points.
-        return baselineCaptured ? startedAt : startedAt + 1_000L;
+        return RustCore.INSTANCE.waterScoreSinceMillis(startedAt, baselineCaptured);
     }
 
     private void finishConsumption(Session current, WaterConsumption consumption) {
@@ -792,17 +789,11 @@ public class WaterService extends Service {
     }
 
     private static boolean isSuccessStatus(String status) {
-        return status != null && status.contains("成功") && !status.contains("失败");
+        return RustCore.INSTANCE.waterIsSuccessStatus(status);
     }
 
     private static String startFailureDetail(String status) {
-        if (status != null && status.startsWith("启动失败：")) {
-            status = status.substring("启动失败：".length());
-        }
-        if (status == null || status.isBlank()) {
-            return "请返回应用检查设备与登录信息";
-        }
-        return status;
+        return RustCore.INSTANCE.waterStartFailureDetail(status);
     }
 
     @Override

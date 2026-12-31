@@ -9,6 +9,7 @@ use crate::device_detail;
 use crate::device_id;
 use crate::device_status;
 use crate::diag_rotation;
+use crate::diag_repeat;
 use crate::oct;
 use crate::mission;
 use crate::login_ui;
@@ -31,6 +32,7 @@ use crate::use_score;
 use crate::water_consumption;
 use crate::water_bill_log;
 use crate::water_estimate;
+use crate::water_service;
 use crate::wallet;
 use crate::widget_palette;
 use crate::widget_text;
@@ -2252,4 +2254,79 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetTaskTexts(
         return ptr::null_mut();
     };
     jstring_result(&mut env, widget_text::build_texts(&input_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterNextPollDelayMillis(
+    _env: JNIEnv,
+    _this: JObject,
+    elapsed_millis: jlong,
+    fast_polls: jint,
+) -> jlong {
+    water_service::next_poll_delay_millis(elapsed_millis, fast_polls)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterScoreSinceMillis(
+    _env: JNIEnv,
+    _this: JObject,
+    started_at: jlong,
+    baseline_captured: jboolean,
+) -> jlong {
+    water_service::score_since_millis(started_at, baseline_captured != 0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterIsSuccessStatus(
+    mut env: JNIEnv,
+    _this: JObject,
+    status: JString,
+    has_status: jboolean,
+) -> jboolean {
+    let status = if has_status != 0 {
+        read_string(&mut env, &status)
+    } else {
+        None
+    };
+    if water_service::is_success_status(status.as_deref()) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterStartFailureDetail(
+    mut env: JNIEnv,
+    _this: JObject,
+    status: JString,
+    has_status: jboolean,
+) -> jstring {
+    let status = if has_status != 0 {
+        read_string(&mut env, &status)
+    } else {
+        None
+    };
+    to_jstring(&mut env, water_service::start_failure_detail(status.as_deref()))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDiagRepeatProcess(
+    mut env: JNIEnv,
+    _this: JObject,
+    text: JString,
+    at: jlong,
+) -> jstring {
+    let Some(text) = read_string(&mut env, &text) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, diag_repeat::process_global(&text, at))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDiagRepeatReset(
+    _env: JNIEnv,
+    _this: JObject,
+) {
+    let _ = diag_repeat::reset_global();
 }

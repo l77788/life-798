@@ -1110,4 +1110,46 @@ object RustCore {
         ensureLoaded()
         return nativeWidgetTaskTexts(inputJson)
     }
+
+    private external fun nativeWaterNextPollDelayMillis(elapsedMillis: Long, fastPolls: Int): Long
+
+    private external fun nativeWaterScoreSinceMillis(startedAt: Long, baselineCaptured: Boolean): Long
+
+    private external fun nativeWaterIsSuccessStatus(status: String, hasStatus: Boolean): Boolean
+
+    private external fun nativeWaterStartFailureDetail(status: String, hasStatus: Boolean): String
+
+    private external fun nativeDiagRepeatProcess(text: String, at: Long): String
+
+    private external fun nativeDiagRepeatReset()
+
+    fun waterNextPollDelayMillis(elapsedMillis: Long, fastPolls: Int): Long {
+        ensureLoaded()
+        return nativeWaterNextPollDelayMillis(elapsedMillis, fastPolls)
+    }
+
+    fun waterScoreSinceMillis(startedAt: Long, baselineCaptured: Boolean): Long {
+        ensureLoaded()
+        return nativeWaterScoreSinceMillis(startedAt, baselineCaptured)
+    }
+
+    fun waterIsSuccessStatus(status: String?): Boolean {
+        ensureLoaded()
+        return nativeWaterIsSuccessStatus(status ?: "", status != null)
+    }
+
+    fun waterStartFailureDetail(status: String?): String {
+        ensureLoaded()
+        return nativeWaterStartFailureDetail(status ?: "", status != null)
+    }
+
+    fun diagRepeatProcess(text: String, at: Long): String {
+        ensureLoaded()
+        return nativeDiagRepeatProcess(text, at)
+    }
+
+    fun diagRepeatReset() {
+        ensureLoaded()
+        nativeDiagRepeatReset()
+    }
 }
