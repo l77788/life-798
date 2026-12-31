@@ -836,4 +836,87 @@ object RustCore {
         ensureLoaded()
         return nativeScoreUiStateBuild(inputJson)
     }
+
+    private external fun nativeUseScoreEvaluateWrite(jsonText: String): Boolean
+
+    private external fun nativeUseScoreEvaluateRead(jsonText: String): String
+
+    private external fun nativeUseScoreDecide(hasServer: Boolean, serverBefore: Int, desired: Boolean): Boolean
+
+    private external fun nativeUseScoreOutcome(
+        writeOk: Boolean,
+        hasServer: Boolean,
+        serverAfter: Int,
+        desired: Boolean
+    ): String
+
+    private external fun nativeUseScoreReconcile(
+        currentEnabled: Boolean,
+        currentConfirmed: Boolean,
+        accountKeyBlank: Boolean,
+        hasServer: Boolean,
+        serverValue: Int
+    ): String
+
+    private external fun nativeIlifeRechargeOrderBody(endpointId: String, ownerId: String, productId: String): String
+
+    private external fun nativeIlifeSetUseScoreBody(enabled: Boolean): String
+
+    private external fun nativeIlifeIsRetryable(method: String, url: String, hasUrl: Boolean): Boolean
+
+    private external fun nativeIlifeClockOffset(serverDateMillis: Long, nowMillis: Long): String
+
+    fun useScoreEvaluateWrite(jsonText: String): Boolean {
+        ensureLoaded()
+        return nativeUseScoreEvaluateWrite(jsonText)
+    }
+
+    fun useScoreEvaluateRead(jsonText: String): Int? {
+        ensureLoaded()
+        val raw = nativeUseScoreEvaluateRead(jsonText)
+        return if (raw == "null") null else raw.toInt()
+    }
+
+    fun useScoreDecide(serverBefore: Int?, desired: Boolean): Boolean {
+        ensureLoaded()
+        return nativeUseScoreDecide(serverBefore != null, serverBefore ?: 0, desired)
+    }
+
+    fun useScoreOutcome(writeOk: Boolean, serverAfter: Int?, desired: Boolean): String {
+        ensureLoaded()
+        return nativeUseScoreOutcome(writeOk, serverAfter != null, serverAfter ?: 0, desired)
+    }
+
+    fun useScoreReconcile(
+        currentEnabled: Boolean,
+        currentConfirmed: Boolean,
+        accountKeyBlank: Boolean,
+        serverValue: Int?
+    ): String {
+        ensureLoaded()
+        return nativeUseScoreReconcile(
+            currentEnabled, currentConfirmed, accountKeyBlank, serverValue != null, serverValue ?: 0
+        )
+    }
+
+    fun ilifeRechargeOrderBody(endpointId: String, ownerId: String, productId: String): String {
+        ensureLoaded()
+        return nativeIlifeRechargeOrderBody(endpointId, ownerId, productId)
+    }
+
+    fun ilifeSetUseScoreBody(enabled: Boolean): String {
+        ensureLoaded()
+        return nativeIlifeSetUseScoreBody(enabled)
+    }
+
+    fun ilifeIsRetryable(method: String, url: String?): Boolean {
+        ensureLoaded()
+        return nativeIlifeIsRetryable(method, url ?: "", url != null)
+    }
+
+    fun ilifeClockOffset(serverDateMillis: Long, nowMillis: Long): Long? {
+        ensureLoaded()
+        val raw = nativeIlifeClockOffset(serverDateMillis, nowMillis)
+        return if (raw == "null") null else raw.toLong()
+    }
 }

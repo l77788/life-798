@@ -376,15 +376,9 @@ public class IlifeApi {
 
     static JSONObject rechargeOrderBody(String endpointId, String ownerId, String productId) {
         try {
-            return new JSONObject()
-                    .put("cata", 1)
-                    .put("contact", new JSONObject().put("id", ownerId))
-                    .put("ep", new JSONObject().put("id", endpointId))
-                    .put("note", "钱包充值")
-                    .put("owner", new JSONObject().put("id", ownerId))
-                    .put("prds", new org.json.JSONArray().put(
-                            new JSONObject().put("id", productId).put("count", 1)
-                    ));
+            return new JSONObject(
+                    RustCore.INSTANCE.ilifeRechargeOrderBody(endpointId, ownerId, productId)
+            );
         } catch (JSONException e) {
             throw new IllegalStateException("无法创建充值订单请求", e);
         }
@@ -502,9 +496,8 @@ public class IlifeApi {
                 return;
             }
             try {
-                JSONObject body = new JSONObject();
-                body.put("useScore", enabled ? 1 : 0);
-                String response = httpRawApp("POST", GATEWAY + "/acc/upt", body.toString(),
+                String body = RustCore.INSTANCE.ilifeSetUseScoreBody(enabled);
+                String response = httpRawApp("POST", GATEWAY + "/acc/upt", body,
                         appToken, "1,1", OfficialProtocol.APP);
                 cb.onResult(new JSONObject(response), null);
             } catch (Exception e) {
@@ -854,8 +847,7 @@ public class IlifeApi {
 
     /** 只重试幂等 GET；/dev/ 是设备控制（GET 但有副作用），绝不重试。 */
     private static boolean isRetryable(String method, String url) {
-        if (!"GET".equalsIgnoreCase(method)) return false;
-        return url == null || !url.contains("/dev/");
+        return RustCore.INSTANCE.ilifeIsRetryable(method, url);
     }
 
     /** 只重试连接层失败；HTTP 4xx/5xx 是服务端明确应答，不重试。 */
@@ -954,9 +946,8 @@ public class IlifeApi {
 
     private static void updateAppClockOffset(long serverDateMillis) {
         if (serverDateMillis <= 0L) return;
-        long offset = serverDateMillis - System.currentTimeMillis();
-        // Reject implausible intermediaries' dates instead of poisoning every subsequent signature.
-        if (Math.abs(offset) <= 24 * 60 * 60_000L) appClockOffsetMillis = offset;
+        Long offset = RustCore.INSTANCE.ilifeClockOffset(serverDateMillis, System.currentTimeMillis());
+        if (offset != null) appClockOffsetMillis = offset;
     }
 
     private static String enc(String s) {

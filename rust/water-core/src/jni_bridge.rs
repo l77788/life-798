@@ -11,6 +11,7 @@ use crate::oct;
 use crate::mission;
 use crate::login_ui;
 use crate::protocol;
+use crate::ilife_request;
 use crate::rate_limiter;
 use crate::score_ui;
 use crate::signer;
@@ -24,6 +25,7 @@ use crate::task_pass;
 use crate::token_validity;
 use crate::token_import;
 use crate::usage_ledger;
+use crate::use_score;
 use crate::water_consumption;
 use crate::water_estimate;
 use crate::wallet;
@@ -1712,4 +1714,155 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreUiStateBuild(
         return ptr::null_mut();
     };
     jstring_result(&mut env, score_ui::build_state(&input_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUseScoreEvaluateWrite(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jboolean {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return 0;
+    };
+    if use_score::evaluate_write(&json_text) { 1 } else { 0 }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUseScoreEvaluateRead(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jstring {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return ptr::null_mut();
+    };
+    let raw = match use_score::evaluate_read(&json_text) {
+        Some(1) => "1",
+        Some(0) => "0",
+        _ => "null",
+    };
+    to_jstring(&mut env, raw.to_string())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUseScoreDecide(
+    _env: JNIEnv,
+    _this: JObject,
+    has_server: jboolean,
+    server_before: jint,
+    desired: jboolean,
+) -> jboolean {
+    let server = if has_server != 0 {
+        Some(i64::from(server_before))
+    } else {
+        None
+    };
+    if use_score::decide(server, desired != 0) { 1 } else { 0 }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUseScoreOutcome(
+    mut env: JNIEnv,
+    _this: JObject,
+    write_ok: jboolean,
+    has_server: jboolean,
+    server_after: jint,
+    desired: jboolean,
+) -> jstring {
+    let server = if has_server != 0 {
+        Some(i64::from(server_after))
+    } else {
+        None
+    };
+    to_jstring(
+        &mut env,
+        use_score::outcome(write_ok != 0, server, desired != 0).to_string(),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUseScoreReconcile(
+    mut env: JNIEnv,
+    _this: JObject,
+    current_enabled: jboolean,
+    current_confirmed: jboolean,
+    account_key_blank: jboolean,
+    has_server: jboolean,
+    server_value: jint,
+) -> jstring {
+    let server = if has_server != 0 {
+        Some(i64::from(server_value))
+    } else {
+        None
+    };
+    let result = use_score::reconcile_json(
+        current_enabled != 0,
+        current_confirmed != 0,
+        account_key_blank != 0,
+        server,
+    );
+    to_jstring(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeRechargeOrderBody(
+    mut env: JNIEnv,
+    _this: JObject,
+    endpoint_id: JString,
+    owner_id: JString,
+    product_id: JString,
+) -> jstring {
+    let (Some(endpoint_id), Some(owner_id), Some(product_id)) = (
+        read_string(&mut env, &endpoint_id),
+        read_string(&mut env, &owner_id),
+        read_string(&mut env, &product_id),
+    ) else {
+        return ptr::null_mut();
+    };
+    to_jstring(
+        &mut env,
+        ilife_request::recharge_order_body(&endpoint_id, &owner_id, &product_id),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeSetUseScoreBody(
+    mut env: JNIEnv,
+    _this: JObject,
+    enabled: jboolean,
+) -> jstring {
+    to_jstring(&mut env, ilife_request::set_use_score_body(enabled != 0))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeIsRetryable(
+    mut env: JNIEnv,
+    _this: JObject,
+    method: JString,
+    url: JString,
+    has_url: jboolean,
+) -> jboolean {
+    let (Some(method), Some(url)) = (
+        read_string(&mut env, &method),
+        read_string(&mut env, &url),
+    ) else {
+        return 0;
+    };
+    let url_opt = if has_url != 0 { Some(url.as_str()) } else { None };
+    if ilife_request::is_retryable(&method, url_opt) { 1 } else { 0 }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeClockOffset(
+    mut env: JNIEnv,
+    _this: JObject,
+    server_date_millis: jlong,
+    now_millis: jlong,
+) -> jstring {
+    let raw = match ilife_request::clock_offset(server_date_millis, now_millis) {
+        Some(offset) => offset.to_string(),
+        None => "null".to_string(),
+    };
+    to_jstring(&mut env, raw)
 }
