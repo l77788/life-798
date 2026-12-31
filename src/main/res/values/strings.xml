@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">出水小部件</string>
+    <string name="app_name">小水滴·个人版</string>
     <string name="scan_device_qr_hint">对准设备屏幕上的二维码\n保持 8–15 厘米距离，避免反光</string>
 
     <string name="widget_label_classic">出水控制</string>

@@ -27,7 +27,7 @@ class AppUpdatesTest {
         assertEquals("v5.4.5", AppUpdates.newest(releases, true)?.tag)
         releases.put(release("v5.4.6"))
         assertEquals("v5.4.6", AppUpdates.newest(releases, false)?.tag)
-        assertEquals("https://github.com/wasdwx/life-798/releases/tag/v5.4.6", AppUpdates.newest(releases, false)?.url)
+        assertEquals("https://github.com/l77788/life-798/releases/tag/v5.4.6", AppUpdates.newest(releases, false)?.url)
     }
 
     @Test fun previewSuffixIsNotTreatedAsStableWhenGithubFlagIsWrong() {

@@ -32,12 +32,12 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.water.widget"
-        // 固定正式包名，所有本地与 CI 构建都保持一致；不要按 buildType 添加后缀。
+        // l77788 个人版：独立包名，可与上游原版及 wasdwx 个人版共存安装。
+        applicationId = "com.l77788.waterwidget"
         minSdk = 33
         targetSdk = 35
-        versionCode = 30
-        versionName = "5.6.2"
+        versionCode = 31
+        versionName = "5.6.2-personal.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -1,8 +1,16 @@
-# WaterWidget
+# 小水滴·个人版（WaterWidget 个人改版）
 
-WaterWidget 是一个面向慧生活798用户的第三方 Android 设备控制客户端，提供多账户管理、饮水设备启动、钱包充值、用水消费统计、桌面小部件、快捷设置磁贴与设备二维码添加功能。
+小水滴·个人版是 l77788 基于开源项目 WaterWidget 修改的自用 Android 客户端。它使用独立包名 `com.l77788.waterwidget` 与独立签名，可与上游原版、社区个人版共存安装。
 
 > 非官方项目，与慧生活798服务提供方无关。请仅使用你本人有权访问的账户和设备，并遵守相关服务规则。
+
+## 个人版说明
+
+- 个人版基线：`wasdwx/life-798` 的 `personal/main` 分支 v5.6.2（MIT License）。
+- 本仓库保留上游原作者 `nocookies111/life-798` 与社区维护者 `wasdwx/life-798` 的署名与许可证。
+- 个人化改动：应用名「小水滴·个人版」、独立包名 `com.l77788.waterwidget`、青绿色水滴图标、版本 `5.6.2-personal.1`（versionCode 31）、独立发布签名、应用内更新检查与仓库链接改指向 `l77788/life-798`。
+- 短信登录、设备启停和 App 端积分任务均使用源码中公开的官方 `3.1.11` 协议签名（`OctSignature`/`ProtocolSign`），不依赖隐藏盐值；`SIGN_SALT`、`MINI_SIGN_SALT`、`API_CID` 只在小程序遗留分支和手动导入旧 token 时才会用到。
+- 本个人版不保证服务端长期可用或积分到账，请遵守平台规则并自担使用风险。
 
 ## 功能
 
@@ -41,17 +49,16 @@ cp secrets.properties.example secrets.properties
 # 然后编辑 secrets.properties 填入实际的 API_GATEWAY / SIGN_SALT / MINI_SIGN_SALT / API_CID
 ```
 
-> **说明**：未配置 `secrets.properties` 时项目仍可正常编译，但构建出的 APK 因缺少必要参数无法连接服务端。
+> **说明**：未配置 `API_GATEWAY` 时项目仍可正常编译，但构建出的 APK 因缺少服务端地址无法连接。个人版只需要在本地 `secrets.properties`（不提交）写入 `API_GATEWAY=https://i.ilife798.com/api/v1`；其余三个值仅用于遗留通道。
 
 App 端登录、设备启停与积分上报已对齐官方 `3.1.11` 协议签名；`SIGN_SALT` / `MINI_SIGN_SALT` 仅保留协议兼容。
 GitHub Actions 也需配置同名的 secret；缺少任何发布配置时工作流会在生成正式 APK 前失败。
 
 ### 个人版发布规则
 
-Tag 必须等于 `v` 加 `app/build.gradle.kts` 中的 `versionName`。
-`v5.4.8` 这样的无后缀 tag 发布为正式版；带 `-personal.1`、`-rc.1` 等后缀的 tag 发布为预发布。
-工作流在 APK 构建、签名验证、上传成功后才解除草稿状态，重新运行时也会按 tag 修正预发布标记。
-应用检查 `wasdwx/life-798` 的已发布版本，忽略草稿及没有就绪 APK 的 release；预发布默认不提示。
+Tag 必须等于 `v` 加 `app/build.gradle.kts` 中的 `versionName`，个人版为 `v5.6.2-personal.1`。
+带 `-personal.1` 后缀的版本视为预发布；应用内的更新检查读取 `l77788/life-798` 的 Release，忽略草稿及没有就绪 APK 的 release，预发布默认不提示。
+个人版不依赖 GitHub Actions 构建，使用本地 JDK 21、Gradle 9.5、Android SDK（platform 37.0、build-tools 36.0.0）和自有签名密钥构建即可。
 
 自动任务默认关闭。在“我的 → 任务与更新”启用并允许精确闹钟后生效；重启只重排闹钟，不直接执行任务。
 是否能准时运行仍受系统后台策略影响，可选择解除电池优化。任务不会自动启动饮水设备。

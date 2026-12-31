@@ -804,10 +804,10 @@ private fun MineTab(
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
         SettingsRow(Icons.Default.Settings, "诊断日志", "开关 · 详细模式 · 导出", onOpenDiagSettings)
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        SettingsRow(Icons.Default.Favorite, "支持开发者", "GitHub · wasdwx/life-798", onOpenSupport)
+        SettingsRow(Icons.Default.Favorite, "关于与致谢", "个人版 · l77788/life-798", onOpenSupport)
     }
     Text(
-        text = "WaterWidget  v${BuildConfig.VERSION_NAME}",
+        text = "小水滴·个人版  v${BuildConfig.VERSION_NAME}",
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 12.sp
@@ -944,16 +944,19 @@ private fun SupportDeveloperDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary) },
-        title = { Text("支持开发者", fontWeight = FontWeight.Bold) },
+        title = { Text("关于与致谢", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "喜欢 WaterWidget 的话，欢迎到 GitHub 点个 Star，或提交问题与建议。",
+                    "小水滴·个人版基于 WaterWidget 开源项目修改，仅供本人学习与自用。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
-                SupportLink("本改版仓库（个人版）", AppUpdates.REPOSITORY_URL) {
+                SupportLink("本个人版仓库（l77788/life-798）", AppUpdates.REPOSITORY_URL) {
                     runCatching { uriHandler.openUri(AppUpdates.REPOSITORY_URL) }
+                }
+                SupportLink("社区个人版基线（wasdwx/life-798）", "https://github.com/wasdwx/life-798") {
+                    runCatching { uriHandler.openUri("https://github.com/wasdwx/life-798") }
                 }
                 SupportLink("上游原作者仓库", "https://github.com/nocookies111/life-798") {
                     runCatching { uriHandler.openUri("https://github.com/nocookies111/life-798") }

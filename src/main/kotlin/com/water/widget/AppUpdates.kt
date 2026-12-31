@@ -36,8 +36,8 @@ data class AppRelease(val tag: String, val version: ReleaseVersion, val notes: S
 }
 
 object AppUpdates {
-    const val REPOSITORY_URL = "https://github.com/wasdwx/life-798"
-    private const val API_URL = "https://api.github.com/repos/wasdwx/life-798/releases?per_page=100"
+    const val REPOSITORY_URL = "https://github.com/l77788/life-798"
+    private const val API_URL = "https://api.github.com/repos/l77788/life-798/releases?per_page=100"
     fun prefs(context: Context) = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
     fun policy(context: Context) = prefs(context).getString("policy", "DAILY").let { saved ->
         UpdatePolicy.entries.firstOrNull { it.name == saved } ?: UpdatePolicy.DAILY

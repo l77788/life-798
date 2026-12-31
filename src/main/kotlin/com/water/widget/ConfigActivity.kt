@@ -140,7 +140,7 @@ class ConfigActivity : ComponentActivity() {
                 var dismissedTag by rememberSaveable { mutableStateOf<String?>(null) }
                 update.available?.takeIf { it.tag != dismissedTag }?.let { release ->
                     AlertDialog(onDismissRequest = { dismissedTag = release.tag },
-                        title = { Text("发现个人版更新 ${release.tag}") },
+            title = { Text("发现新版本 ${release.tag}") },
                         text = { Text(release.notes.take(1500).ifBlank { "查看 GitHub 发布说明后自行选择安装。" }) },
                         confirmButton = {
                             TextButton(onClick = {
