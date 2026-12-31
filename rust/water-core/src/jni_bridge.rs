@@ -1,5 +1,6 @@
 //! JNI exports consumed by `com.water.widget.RustCore`.
 
+use crate::account_planner;
 use crate::daily_sign_in;
 use crate::device_detail;
 use crate::oct;
@@ -7,6 +8,7 @@ use crate::mission;
 use crate::protocol;
 use crate::signer;
 use crate::task_protocol;
+use crate::task_pass;
 use jni::objects::{JObject, JString};
 use jni::sys::{jboolean, jlong, jstring};
 use jni::sys::jint;
@@ -334,4 +336,97 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskFailure(
         &mut env,
         task_protocol::failure(&json_text, &error_text, has_error != 0, &token),
     )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskPassCountByKey(
+    mut env: JNIEnv,
+    _this: JObject,
+    missions_json: JString,
+    main_counts_json: JString,
+    app_counts_json: JString,
+) -> jstring {
+    let (Some(missions_json), Some(main_counts_json), Some(app_counts_json)) = (
+        read_string(&mut env, &missions_json),
+        read_string(&mut env, &main_counts_json),
+        read_string(&mut env, &app_counts_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match task_pass::count_by_key(&missions_json, &main_counts_json, &app_counts_json) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskPassBuildRunnableWork(
+    mut env: JNIEnv,
+    _this: JObject,
+    missions_json: JString,
+    main_counts_json: JString,
+    app_counts_json: JString,
+    blocked_keys_json: JString,
+    max_items: jint,
+) -> jstring {
+    let (Some(missions_json), Some(main_counts_json), Some(app_counts_json), Some(blocked_keys_json)) = (
+        read_string(&mut env, &missions_json),
+        read_string(&mut env, &main_counts_json),
+        read_string(&mut env, &app_counts_json),
+        read_string(&mut env, &blocked_keys_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    match task_pass::build_runnable_work(
+        &missions_json,
+        &main_counts_json,
+        &app_counts_json,
+        &blocked_keys_json,
+        i64::from(max_items),
+    ) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskPassDecideNextPass(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    match task_pass::decide_next_pass(&input_json) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountExecutionPlan(
+    mut env: JNIEnv,
+    _this: JObject,
+    accounts_json: JString,
+) -> jstring {
+    let Some(accounts_json) = read_string(&mut env, &accounts_json) else {
+        return ptr::null_mut();
+    };
+    match account_planner::plan(&accounts_json) {
+        Ok(value) => to_jstring(&mut env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
 }

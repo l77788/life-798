@@ -97,6 +97,24 @@ object RustCore {
         token: String
     ): String
 
+    private external fun nativeTaskPassCountByKey(
+        missionsJson: String,
+        mainCountsJson: String,
+        appCountsJson: String
+    ): String
+
+    private external fun nativeTaskPassBuildRunnableWork(
+        missionsJson: String,
+        mainCountsJson: String,
+        appCountsJson: String,
+        blockedKeysJson: String,
+        maxItems: Int
+    ): String
+
+    private external fun nativeTaskPassDecideNextPass(inputJson: String): String
+
+    private external fun nativeAccountExecutionPlan(accountsJson: String): String
+
     fun octSign(payload: String, keySource: String, endpoint: String, bucketSeconds: Long): String {
         ensureLoaded()
         return nativeOctSign(payload, keySource, endpoint, bucketSeconds)
@@ -178,5 +196,33 @@ object RustCore {
     fun taskFailure(jsonText: String, errorText: String, hasError: Boolean, token: String): String {
         ensureLoaded()
         return nativeTaskFailure(jsonText, errorText, hasError, token)
+    }
+
+    fun taskPassCountByKey(missionsJson: String, mainCountsJson: String, appCountsJson: String): String {
+        ensureLoaded()
+        return nativeTaskPassCountByKey(missionsJson, mainCountsJson, appCountsJson)
+    }
+
+    fun taskPassBuildRunnableWork(
+        missionsJson: String,
+        mainCountsJson: String,
+        appCountsJson: String,
+        blockedKeysJson: String,
+        maxItems: Int
+    ): String {
+        ensureLoaded()
+        return nativeTaskPassBuildRunnableWork(
+            missionsJson, mainCountsJson, appCountsJson, blockedKeysJson, maxItems
+        )
+    }
+
+    fun taskPassDecideNextPass(inputJson: String): String {
+        ensureLoaded()
+        return nativeTaskPassDecideNextPass(inputJson)
+    }
+
+    fun accountExecutionPlan(accountsJson: String): String {
+        ensureLoaded()
+        return nativeAccountExecutionPlan(accountsJson)
     }
 }
