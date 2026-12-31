@@ -5,14 +5,18 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
 /**
  * 账户数据模型。对应一次 /acc/login 成功后的会话。
+ *
  * 每个账户独立保存 token、用户信息、当前设备及最近使用的设备。
+ * 公开字段为兼容既有调用方保留；设备迁移/记住/选择/别名/移除、JSON 持久化、
+ * 显示名、token 失效与积分更新等纯逻辑已迁移到 Rust
+ * （`rust/water-core/src/account.rs`），本类只负责字段与 JSON/JNI 适配。
  */
 public class Account {
     public String phone;
@@ -38,47 +42,20 @@ public class Account {
     }
 
     public JSONObject toJson() {
-        JSONObject o = new JSONObject();
         try {
-            o.put("phone", n(phone));
-            o.put("token", n(token));
-            o.put("appToken", n(appToken));
-            o.put("uid", n(uid));
-            o.put("eid", n(eid));
-            o.put("name", n(name));
-            o.put("deviceId", n(deviceId));
-            o.put("score", score);
-            o.put("recentDeviceIds", new JSONArray(recentDeviceIds));
-            o.put("deviceNames", mapJson(deviceNames));
-            o.put("deviceAliases", mapJson(deviceAliases));
-        } catch (JSONException ignored) {}
-        return o;
+            return new JSONObject(RustCore.INSTANCE.accountToJson(stateJson().toString()));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
     }
 
     public static Account fromJson(JSONObject o) {
         Account a = new Account();
-        a.phone = o.optString("phone", "");
-        a.token = o.optString("token", "");
-        a.appToken = o.optString("appToken", "");
-        a.uid = o.optString("uid", "");
-        a.eid = o.optString("eid", "");
-        a.name = o.optString("name", "");
-        a.deviceId = o.optString("deviceId", "");
-        a.score = o.optInt("score", 0);
-        readMap(o.optJSONObject("deviceNames"), a.deviceNames);
-        readMap(o.optJSONObject("deviceAliases"), a.deviceAliases);
-        String legacyHotDid = o.optString("hotDid", "");
-        String legacyColdDid = o.optString("coldDid", "");
-        JSONArray recent = o.optJSONArray("recentDeviceIds");
-        if (recent != null) {
-            for (int i = 0; i < recent.length(); i++) a.rememberDevice(recent.optString(i, ""));
+        try {
+            a.applyState(new JSONObject(RustCore.INSTANCE.accountFromJson(o.toString())));
+        } catch (JSONException e) {
+            throw new IllegalStateException("无法读取账户状态", e);
         }
-        a.rememberDevice(legacyColdDid);
-        a.rememberDevice(legacyHotDid);
-        if (!notEmpty(a.deviceId)) {
-            a.deviceId = notEmpty(legacyHotDid) ? legacyHotDid : legacyColdDid;
-        }
-        a.rememberDevice(a.deviceId);
         return a;
     }
 
@@ -94,40 +71,47 @@ public class Account {
 
     /** Apply background metadata only while its credential still belongs to this account. */
     public boolean updateScoreForToken(String expectedToken, int value) {
-        if (expectedToken == null || expectedToken.isEmpty() || value < 0) return false;
-        if (!expectedToken.equals(token) && !expectedToken.equals(appToken)) return false;
-        score = value;
-        return true;
+        try {
+            JSONObject out = new JSONObject(RustCore.INSTANCE.accountUpdateScoreForToken(
+                    stateJson().toString(), n(expectedToken), value));
+            if (!out.optBoolean("changed", false)) return false;
+            applyState(out.optJSONObject("state"));
+            return true;
+        } catch (JSONException e) {
+            return false;
+        }
     }
 
     public boolean invalidateToken(String expectedToken, boolean app) {
-        if (expectedToken == null || expectedToken.isEmpty()) return false;
-        if (!expectedToken.equals(app ? appToken : token)) return false;
-        if (app) appToken = ""; else token = "";
-        return true;
+        try {
+            JSONObject out = new JSONObject(RustCore.INSTANCE.accountInvalidateToken(
+                    stateJson().toString(), n(expectedToken), app));
+            if (!out.optBoolean("changed", false)) return false;
+            applyState(out.optJSONObject("state"));
+            return true;
+        } catch (JSONException e) {
+            return false;
+        }
     }
 
     /** 是否已选择出水设备。 */
     public boolean hasDevices() {
-        return notEmpty(selectedDeviceId());
+        return RustCore.INSTANCE.accountHasDevices(stateJson().toString());
     }
 
     /** 当前选择的设备；旧数据缺少显式选择时回退到最近设备。 */
     public String selectedDeviceId() {
-        if (notEmpty(deviceId)) return deviceId;
-        if (recentDeviceIds != null) {
-            for (String id : recentDeviceIds) {
-                if (notEmpty(id)) return id;
-            }
-        }
-        return "";
+        return RustCore.INSTANCE.accountSelectedDeviceId(stateJson().toString());
     }
 
     /** 选择设备，并将它移到最近设备列表首位。 */
     public void selectDevice(String selectedDeviceId) {
         if (!notEmpty(selectedDeviceId)) return;
-        deviceId = selectedDeviceId;
-        rememberDevice(selectedDeviceId);
+        try {
+            applyState(new JSONObject(RustCore.INSTANCE.accountSelectDevice(
+                    stateJson().toString(), selectedDeviceId)));
+        } catch (JSONException ignored) {
+        }
     }
 
     /** 记录设备，不限制界面可展示的设备数量。 */
@@ -138,44 +122,87 @@ public class Account {
     /** 记录设备，并更新服务端返回的名称。 */
     public void rememberDevice(String deviceId, String deviceName) {
         if (!notEmpty(deviceId)) return;
-        LinkedHashSet<String> unique = new LinkedHashSet<>();
-        unique.add(deviceId);
-        if (recentDeviceIds != null) unique.addAll(recentDeviceIds);
-        recentDeviceIds = new ArrayList<>(unique);
-        if (notEmpty(deviceName)) deviceNames.put(deviceId, clean(deviceName));
+        try {
+            applyState(new JSONObject(RustCore.INSTANCE.accountRememberDevice(
+                    stateJson().toString(), deviceId, n(deviceName))));
+        } catch (JSONException ignored) {
+        }
     }
 
     public String deviceDisplayName(String deviceId) {
-        String alias = deviceAliases.get(deviceId);
-        if (notEmpty(alias)) return clean(alias);
-        String officialName = deviceNames.get(deviceId);
-        if (notEmpty(officialName)) return clean(officialName);
-        String suffix = deviceId == null ? "" : deviceId.substring(Math.max(0, deviceId.length() - 6));
-        return suffix.isEmpty() ? "未命名设备" : "设备 " + suffix;
+        return RustCore.INSTANCE.accountDeviceDisplayName(
+                stateJson().toString(), deviceId == null ? "" : deviceId);
     }
 
     public void setDeviceAlias(String deviceId, String alias) {
         if (!notEmpty(deviceId)) return;
-        String cleaned = clean(alias);
-        if (cleaned.isEmpty()) deviceAliases.remove(deviceId);
-        else deviceAliases.put(deviceId, cleaned);
+        try {
+            applyState(new JSONObject(RustCore.INSTANCE.accountSetDeviceAlias(
+                    stateJson().toString(), deviceId, n(alias))));
+        } catch (JSONException ignored) {
+        }
     }
 
     public void forgetDevice(String forgottenDeviceId) {
         if (!notEmpty(forgottenDeviceId)) return;
-        if (recentDeviceIds != null) recentDeviceIds.remove(forgottenDeviceId);
-        deviceNames.remove(forgottenDeviceId);
-        deviceAliases.remove(forgottenDeviceId);
-        if (forgottenDeviceId.equals(deviceId)) {
-            deviceId = recentDeviceIds == null || recentDeviceIds.isEmpty() ? "" : recentDeviceIds.get(0);
+        try {
+            applyState(new JSONObject(RustCore.INSTANCE.accountForgetDevice(
+                    stateJson().toString(), forgottenDeviceId)));
+        } catch (JSONException ignored) {
         }
     }
 
     public List<String> rememberedDevices() {
-        LinkedHashSet<String> unique = new LinkedHashSet<>();
-        if (notEmpty(selectedDeviceId())) unique.add(selectedDeviceId());
-        if (recentDeviceIds != null) unique.addAll(recentDeviceIds);
-        return new ArrayList<>(unique);
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(RustCore.INSTANCE.accountRememberedDevices(stateJson().toString()));
+            for (int i = 0; i < arr.length(); i++) out.add(arr.optString(i, ""));
+        } catch (JSONException ignored) {
+        }
+        return out;
+    }
+
+    private JSONObject stateJson() {
+        try {
+            return new JSONObject()
+                    .put("phone", n(phone))
+                    .put("token", n(token))
+                    .put("appToken", n(appToken))
+                    .put("uid", n(uid))
+                    .put("eid", n(eid))
+                    .put("name", n(name))
+                    .put("deviceId", n(deviceId))
+                    .put("score", score)
+                    .put("recentDeviceIds", new JSONArray(recentDeviceIds == null ? new ArrayList<String>() : recentDeviceIds))
+                    .put("deviceNames", mapJson(deviceNames))
+                    .put("deviceAliases", mapJson(deviceAliases));
+        } catch (JSONException e) {
+            throw new IllegalStateException("无法序列化账户状态", e);
+        }
+    }
+
+    private void applyState(JSONObject state) {
+        if (state == null) return;
+        phone = state.optString("phone", "");
+        token = state.optString("token", "");
+        appToken = state.optString("appToken", "");
+        uid = state.optString("uid", "");
+        eid = state.optString("eid", "");
+        name = state.optString("name", "");
+        deviceId = state.optString("deviceId", "");
+        score = state.optInt("score", 0);
+        recentDeviceIds = new ArrayList<>();
+        JSONArray recent = state.optJSONArray("recentDeviceIds");
+        if (recent != null) {
+            for (int i = 0; i < recent.length(); i++) {
+                String id = recent.optString(i, "");
+                if (notEmpty(id)) recentDeviceIds.add(id);
+            }
+        }
+        deviceNames = new LinkedHashMap<>();
+        readMap(state.optJSONObject("deviceNames"), deviceNames);
+        deviceAliases = new LinkedHashMap<>();
+        readMap(state.optJSONObject("deviceAliases"), deviceAliases);
     }
 
     private static boolean notEmpty(String s) {
@@ -200,7 +227,7 @@ public class Account {
 
     private static void readMap(JSONObject json, Map<String, String> out) {
         if (json == null) return;
-        java.util.Iterator<String> keys = json.keys();
+        Iterator<String> keys = json.keys();
         while (keys.hasNext()) {
             String key = keys.next();
             String value = json.optString(key, "");
@@ -210,14 +237,6 @@ public class Account {
 
     @Override
     public String toString() {
-        return clean(name != null && !name.isEmpty() ? name : phone);
-    }
-
-    private static String clean(String s) {
-        if (s == null) return "";
-        return s.replace("&amp;", "&")
-                .replace("&#38;", "&")
-                .replace("amp;", "")
-                .trim();
+        return RustCore.INSTANCE.accountToString(stateJson().toString());
     }
 }

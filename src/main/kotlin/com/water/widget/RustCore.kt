@@ -973,4 +973,95 @@ object RustCore {
         ensureLoaded()
         return nativeTruncatingLogAppend(filePath, maxBytes, keepRatio, currentSize, bytes)
     }
+
+    private external fun nativeAccountFromJson(jsonText: String): String
+
+    private external fun nativeAccountToJson(stateJson: String): String
+
+    private external fun nativeAccountSelectedDeviceId(stateJson: String): String
+
+    private external fun nativeAccountHasDevices(stateJson: String): Boolean
+
+    private external fun nativeAccountRememberedDevices(stateJson: String): String
+
+    private external fun nativeAccountDeviceDisplayName(stateJson: String, deviceId: String): String
+
+    private external fun nativeAccountSelectDevice(stateJson: String, selected: String): String
+
+    private external fun nativeAccountRememberDevice(stateJson: String, deviceId: String, deviceName: String): String
+
+    private external fun nativeAccountSetDeviceAlias(stateJson: String, deviceId: String, alias: String): String
+
+    private external fun nativeAccountForgetDevice(stateJson: String, deviceId: String): String
+
+    private external fun nativeAccountUpdateScoreForToken(stateJson: String, expectedToken: String, value: Int): String
+
+    private external fun nativeAccountInvalidateToken(stateJson: String, expectedToken: String, app: Boolean): String
+
+    private external fun nativeAccountToString(stateJson: String): String
+
+    fun accountFromJson(jsonText: String): String {
+        ensureLoaded()
+        return nativeAccountFromJson(jsonText)
+    }
+
+    fun accountToJson(stateJson: String): String {
+        ensureLoaded()
+        return nativeAccountToJson(stateJson)
+    }
+
+    fun accountSelectedDeviceId(stateJson: String): String {
+        ensureLoaded()
+        return nativeAccountSelectedDeviceId(stateJson)
+    }
+
+    fun accountHasDevices(stateJson: String): Boolean {
+        ensureLoaded()
+        return nativeAccountHasDevices(stateJson)
+    }
+
+    fun accountRememberedDevices(stateJson: String): String {
+        ensureLoaded()
+        return nativeAccountRememberedDevices(stateJson)
+    }
+
+    fun accountDeviceDisplayName(stateJson: String, deviceId: String): String {
+        ensureLoaded()
+        return nativeAccountDeviceDisplayName(stateJson, deviceId)
+    }
+
+    fun accountSelectDevice(stateJson: String, selected: String): String {
+        ensureLoaded()
+        return nativeAccountSelectDevice(stateJson, selected)
+    }
+
+    fun accountRememberDevice(stateJson: String, deviceId: String, deviceName: String): String {
+        ensureLoaded()
+        return nativeAccountRememberDevice(stateJson, deviceId, deviceName)
+    }
+
+    fun accountSetDeviceAlias(stateJson: String, deviceId: String, alias: String): String {
+        ensureLoaded()
+        return nativeAccountSetDeviceAlias(stateJson, deviceId, alias)
+    }
+
+    fun accountForgetDevice(stateJson: String, deviceId: String): String {
+        ensureLoaded()
+        return nativeAccountForgetDevice(stateJson, deviceId)
+    }
+
+    fun accountUpdateScoreForToken(stateJson: String, expectedToken: String, value: Int): String {
+        ensureLoaded()
+        return nativeAccountUpdateScoreForToken(stateJson, expectedToken, value)
+    }
+
+    fun accountInvalidateToken(stateJson: String, expectedToken: String, app: Boolean): String {
+        ensureLoaded()
+        return nativeAccountInvalidateToken(stateJson, expectedToken, app)
+    }
+
+    fun accountToString(stateJson: String): String {
+        ensureLoaded()
+        return nativeAccountToString(stateJson)
+    }
 }

@@ -1,6 +1,7 @@
 //! JNI exports consumed by `com.water.widget.RustCore`.
 
 use crate::account_planner;
+use crate::account;
 use crate::app_updates;
 use crate::auth_redactor;
 use crate::daily_sign_in;
@@ -1962,4 +1963,209 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTruncatingLogAppend(
         current_size,
         &bytes,
     )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountFromJson(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+) -> jstring {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::from_json(&json_text))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountToJson(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+) -> jstring {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::to_json(&state_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountSelectedDeviceId(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+) -> jstring {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::selected_device_id(&state_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountHasDevices(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+) -> jboolean {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return 0;
+    };
+    match account::has_devices(&state_json) {
+        Ok(true) => 1,
+        _ => 0,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountRememberedDevices(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+) -> jstring {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::remembered_devices(&state_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountDeviceDisplayName(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    device_id: JString,
+) -> jstring {
+    let (Some(state_json), Some(device_id)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &device_id),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::device_display_name(&state_json, &device_id))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountSelectDevice(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    selected: JString,
+) -> jstring {
+    let (Some(state_json), Some(selected)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &selected),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::select_device(&state_json, &selected))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountRememberDevice(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    device_id: JString,
+    device_name: JString,
+) -> jstring {
+    let (Some(state_json), Some(device_id), Some(device_name)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &device_id),
+        read_string(&mut env, &device_name),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(
+        &mut env,
+        account::remember_device(&state_json, &device_id, &device_name),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountSetDeviceAlias(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    device_id: JString,
+    alias: JString,
+) -> jstring {
+    let (Some(state_json), Some(device_id), Some(alias)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &device_id),
+        read_string(&mut env, &alias),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(
+        &mut env,
+        account::set_device_alias(&state_json, &device_id, &alias),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountForgetDevice(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    device_id: JString,
+) -> jstring {
+    let (Some(state_json), Some(device_id)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &device_id),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::forget_device(&state_json, &device_id))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountUpdateScoreForToken(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    expected_token: JString,
+    value: jint,
+) -> jstring {
+    let (Some(state_json), Some(expected_token)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &expected_token),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(
+        &mut env,
+        account::update_score_for_token(&state_json, &expected_token, i64::from(value)),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountInvalidateToken(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    expected_token: JString,
+    app: jboolean,
+) -> jstring {
+    let (Some(state_json), Some(expected_token)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &expected_token),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(
+        &mut env,
+        account::invalidate_token(&state_json, &expected_token, app != 0),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAccountToString(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+) -> jstring {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, account::to_string(&state_json))
 }
