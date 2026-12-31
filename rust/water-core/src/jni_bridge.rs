@@ -14,6 +14,7 @@ use crate::rate_limiter;
 use crate::signer;
 use crate::task_notification;
 use crate::task_log;
+use crate::task_run;
 use crate::task_protocol;
 use crate::task_pass;
 use crate::token_validity;
@@ -1057,4 +1058,139 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLogIsFailure(
     } else {
         0
     }
+}
+
+fn jstring_result(env: &mut JNIEnv, result: Result<String, String>) -> jstring {
+    match result {
+        Ok(value) => to_jstring(env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunStart(
+    mut env: JNIEnv,
+    _this: JObject,
+    lanes_json: JString,
+) -> jstring {
+    let Some(lanes_json) = read_string(&mut env, &lanes_json) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::start(&lanes_json);
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunAppendLog(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    raw_line: JString,
+) -> jstring {
+    let (Some(state_json), Some(raw_line)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &raw_line),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::append_log(&state_json, &raw_line);
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunUpdateLane(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    lane_id: jint,
+    patch_json: JString,
+) -> jstring {
+    let (Some(state_json), Some(patch_json)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &patch_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::update_lane(&state_json, i64::from(lane_id), &patch_json);
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunAddPoints(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    lane_id: jint,
+    points: jint,
+) -> jstring {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::add_points(&state_json, i64::from(lane_id), i64::from(points));
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunCompleteLane(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    lane_id: jint,
+) -> jstring {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::complete_lane(&state_json, i64::from(lane_id));
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunFinish(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    partial: jboolean,
+) -> jstring {
+    let Some(state_json) = read_string(&mut env, &state_json) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::finish(&state_json, partial != 0);
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunCancel(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    message: JString,
+) -> jstring {
+    let (Some(state_json), Some(message)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &message),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::cancel(&state_json, &message);
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunFail(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    message: JString,
+) -> jstring {
+    let (Some(state_json), Some(message)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &message),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = task_run::fail(&state_json, &message);
+    jstring_result(&mut env, result)
 }

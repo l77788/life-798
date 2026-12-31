@@ -539,4 +539,60 @@ object RustCore {
         ensureLoaded()
         return nativeTaskLogIsFailure(line)
     }
+
+    private external fun nativeTaskRunStart(lanesJson: String): String
+
+    private external fun nativeTaskRunAppendLog(stateJson: String, rawLine: String): String
+
+    private external fun nativeTaskRunUpdateLane(stateJson: String, laneId: Int, patchJson: String): String
+
+    private external fun nativeTaskRunAddPoints(stateJson: String, laneId: Int, points: Int): String
+
+    private external fun nativeTaskRunCompleteLane(stateJson: String, laneId: Int): String
+
+    private external fun nativeTaskRunFinish(stateJson: String, partial: Boolean): String
+
+    private external fun nativeTaskRunCancel(stateJson: String, message: String): String
+
+    private external fun nativeTaskRunFail(stateJson: String, message: String): String
+
+    fun taskRunStart(lanesJson: String): String {
+        ensureLoaded()
+        return nativeTaskRunStart(lanesJson)
+    }
+
+    fun taskRunAppendLog(stateJson: String, rawLine: String): String {
+        ensureLoaded()
+        return nativeTaskRunAppendLog(stateJson, rawLine)
+    }
+
+    fun taskRunUpdateLane(stateJson: String, laneId: Int, patchJson: String): String {
+        ensureLoaded()
+        return nativeTaskRunUpdateLane(stateJson, laneId, patchJson)
+    }
+
+    fun taskRunAddPoints(stateJson: String, laneId: Int, points: Int): String {
+        ensureLoaded()
+        return nativeTaskRunAddPoints(stateJson, laneId, points)
+    }
+
+    fun taskRunCompleteLane(stateJson: String, laneId: Int): String {
+        ensureLoaded()
+        return nativeTaskRunCompleteLane(stateJson, laneId)
+    }
+
+    fun taskRunFinish(stateJson: String, partial: Boolean): String {
+        ensureLoaded()
+        return nativeTaskRunFinish(stateJson, partial)
+    }
+
+    fun taskRunCancel(stateJson: String, message: String): String {
+        ensureLoaded()
+        return nativeTaskRunCancel(stateJson, message)
+    }
+
+    fun taskRunFail(stateJson: String, message: String): String {
+        ensureLoaded()
+        return nativeTaskRunFail(stateJson, message)
+    }
 }
