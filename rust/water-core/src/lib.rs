@@ -10,6 +10,7 @@ pub mod crypto;
 pub mod daily_sign_in;
 pub mod device_detail;
 pub mod device_id;
+pub mod diag_rotation;
 pub mod device_status;
 pub mod jni_bridge;
 pub mod ilife_request;

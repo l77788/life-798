@@ -933,4 +933,44 @@ object RustCore {
         ensureLoaded()
         return nativeWaterBillLogPayment(jsonText, billId)
     }
+
+    private external fun nativeRotatingLogAppend(
+        dirPath: String,
+        prefix: String,
+        maxBytes: Long,
+        count: Int,
+        currentSize: Long,
+        bytes: ByteArray
+    ): Long
+
+    private external fun nativeTruncatingLogAppend(
+        filePath: String,
+        maxBytes: Long,
+        keepRatio: Double,
+        currentSize: Long,
+        bytes: ByteArray
+    ): Long
+
+    fun rotatingLogAppend(
+        dirPath: String,
+        prefix: String,
+        maxBytes: Long,
+        count: Int,
+        currentSize: Long,
+        bytes: ByteArray
+    ): Long {
+        ensureLoaded()
+        return nativeRotatingLogAppend(dirPath, prefix, maxBytes, count, currentSize, bytes)
+    }
+
+    fun truncatingLogAppend(
+        filePath: String,
+        maxBytes: Long,
+        keepRatio: Double,
+        currentSize: Long,
+        bytes: ByteArray
+    ): Long {
+        ensureLoaded()
+        return nativeTruncatingLogAppend(filePath, maxBytes, keepRatio, currentSize, bytes)
+    }
 }

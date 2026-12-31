@@ -7,6 +7,7 @@ use crate::daily_sign_in;
 use crate::device_detail;
 use crate::device_id;
 use crate::device_status;
+use crate::diag_rotation;
 use crate::oct;
 use crate::mission;
 use crate::login_ui;
@@ -31,7 +32,7 @@ use crate::water_bill_log;
 use crate::water_estimate;
 use crate::wallet;
 use crate::widget_palette;
-use jni::objects::{JLongArray, JObject, JString, JValue};
+use jni::objects::{JByteArray, JLongArray, JObject, JString, JValue};
 use jni::sys::{jboolean, jdouble, jint, jlong, jlongArray, jstring};
 use jni::JNIEnv;
 use std::ptr;
@@ -1906,4 +1907,59 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillLogPayment(
     };
     let result = water_bill_log::payment(&json_text, &bill_id);
     bill_log_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeRotatingLogAppend(
+    mut env: JNIEnv,
+    _this: JObject,
+    dir_path: JString,
+    prefix: JString,
+    max_bytes: jlong,
+    count: jint,
+    current_size: jlong,
+    bytes: JByteArray,
+) -> jlong {
+    let (Some(dir_path), Some(prefix)) = (
+        read_string(&mut env, &dir_path),
+        read_string(&mut env, &prefix),
+    ) else {
+        return current_size;
+    };
+    let Ok(bytes) = env.convert_byte_array(&bytes) else {
+        return current_size;
+    };
+    diag_rotation::rotating_append(
+        std::path::Path::new(&dir_path),
+        &prefix,
+        max_bytes,
+        i64::from(count),
+        current_size,
+        &bytes,
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTruncatingLogAppend(
+    mut env: JNIEnv,
+    _this: JObject,
+    file_path: JString,
+    max_bytes: jlong,
+    keep_ratio: jdouble,
+    current_size: jlong,
+    bytes: JByteArray,
+) -> jlong {
+    let Some(file_path) = read_string(&mut env, &file_path) else {
+        return current_size;
+    };
+    let Ok(bytes) = env.convert_byte_array(&bytes) else {
+        return current_size;
+    };
+    diag_rotation::truncating_append(
+        std::path::Path::new(&file_path),
+        max_bytes,
+        keep_ratio,
+        current_size,
+        &bytes,
+    )
 }

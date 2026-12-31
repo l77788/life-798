@@ -40,22 +40,9 @@ class RotatingLog(
 
     @Synchronized
     fun append(bytes: ByteArray) {
-        if (size + bytes.size > maxBytes) rotate()
-        try {
-            dir.mkdirs()
-            file(0).appendBytes(bytes)
-            size += bytes.size
-        } catch (_: Throwable) {
-        }
-    }
-
-    private fun rotate() {
-        try {
-            file(count - 1).delete()
-            for (i in count - 2 downTo 0) file(i).renameTo(file(i + 1))
-        } catch (_: Throwable) {
-        }
-        size = 0
+        size = RustCore.rotatingLogAppend(
+            dir.absolutePath, prefix, maxBytes, count, size, bytes
+        )
     }
 
     @Synchronized
@@ -83,26 +70,9 @@ class TruncatingLog(
 
     @Synchronized
     fun append(bytes: ByteArray) {
-        if (size + bytes.size > maxBytes) size = trim()
-        try {
-            file.parentFile?.mkdirs()
-            file.appendBytes(bytes)
-            size += bytes.size
-        } catch (_: Throwable) {
-        }
-    }
-
-    private fun trim(): Long = try {
-        val text = file.readText()
-        val keepChars = (maxBytes * keepRatio).toInt()
-        var cut = text.length - keepChars
-        if (cut < 0) cut = 0
-        val newline = text.indexOf('\n', cut)
-        val kept = if (newline >= 0) text.substring(newline + 1) else text.takeLast(keepChars)
-        file.writeText(kept)
-        kept.toByteArray(Charsets.UTF_8).size.toLong()
-    } catch (_: Throwable) {
-        0L
+        size = RustCore.truncatingLogAppend(
+            file.absolutePath, maxBytes, keepRatio, size, bytes
+        )
     }
 
     @Synchronized
