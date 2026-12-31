@@ -20,9 +20,10 @@ use crate::task_pass;
 use crate::token_validity;
 use crate::token_import;
 use crate::water_consumption;
+use crate::water_estimate;
+use crate::widget_palette;
 use jni::objects::{JLongArray, JObject, JString, JValue};
-use jni::sys::{jboolean, jlong, jlongArray, jstring};
-use jni::sys::jint;
+use jni::sys::{jboolean, jdouble, jint, jlong, jlongArray, jstring};
 use jni::JNIEnv;
 use std::ptr;
 
@@ -1193,4 +1194,57 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskRunFail(
     };
     let result = task_run::fail(&state_json, &message);
     jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterEstimateText(
+    mut env: JNIEnv,
+    _this: JObject,
+    score_equivalent: jint,
+    volume_ml: jdouble,
+    amount_yuan: jdouble,
+) -> jstring {
+    let text = water_estimate::water_text(score_equivalent, volume_ml, amount_yuan);
+    to_jstring(&mut env, text)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetPaletteHsv(
+    _env: JNIEnv,
+    _this: JObject,
+    h: jdouble,
+    s: jdouble,
+    v: jdouble,
+) -> jint {
+    widget_palette::hsv(h as f32, s as f32, v as f32)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetPaletteContainer(
+    _env: JNIEnv,
+    _this: JObject,
+    hue: jdouble,
+    dark: jboolean,
+) -> jint {
+    widget_palette::container(hue as f32, dark != 0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetPaletteOnContainer(
+    _env: JNIEnv,
+    _this: JObject,
+    hue: jdouble,
+    dark: jboolean,
+) -> jint {
+    widget_palette::on_container(hue as f32, dark != 0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetPaletteWithOpacity(
+    _env: JNIEnv,
+    _this: JObject,
+    color: jint,
+    percent: jint,
+) -> jint {
+    widget_palette::with_opacity(color, percent)
 }

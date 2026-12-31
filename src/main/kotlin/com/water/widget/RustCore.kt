@@ -595,4 +595,43 @@ object RustCore {
         ensureLoaded()
         return nativeTaskRunFail(stateJson, message)
     }
+
+    private external fun nativeWaterEstimateText(
+        scoreEquivalent: Int,
+        volumeMl: Double,
+        amountYuan: Double
+    ): String
+
+    private external fun nativeWidgetPaletteHsv(h: Double, s: Double, v: Double): Int
+
+    private external fun nativeWidgetPaletteContainer(hue: Double, dark: Boolean): Int
+
+    private external fun nativeWidgetPaletteOnContainer(hue: Double, dark: Boolean): Int
+
+    private external fun nativeWidgetPaletteWithOpacity(color: Int, percent: Int): Int
+
+    fun waterEstimateText(scoreEquivalent: Int, volumeMl: Double, amountYuan: Double): String {
+        ensureLoaded()
+        return nativeWaterEstimateText(scoreEquivalent, volumeMl, amountYuan)
+    }
+
+    fun widgetPaletteHsv(h: Double, s: Double, v: Double): Int {
+        ensureLoaded()
+        return nativeWidgetPaletteHsv(h, s, v)
+    }
+
+    fun widgetPaletteContainer(hue: Double, dark: Boolean): Int {
+        ensureLoaded()
+        return nativeWidgetPaletteContainer(hue, dark)
+    }
+
+    fun widgetPaletteOnContainer(hue: Double, dark: Boolean): Int {
+        ensureLoaded()
+        return nativeWidgetPaletteOnContainer(hue, dark)
+    }
+
+    fun widgetPaletteWithOpacity(color: Int, percent: Int): Int {
+        ensureLoaded()
+        return nativeWidgetPaletteWithOpacity(color, percent)
+    }
 }
