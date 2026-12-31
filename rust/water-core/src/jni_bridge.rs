@@ -2,6 +2,7 @@
 
 use crate::account_planner;
 use crate::app_updates;
+use crate::auth_redactor;
 use crate::daily_sign_in;
 use crate::device_detail;
 use crate::device_id;
@@ -15,7 +16,7 @@ use crate::task_pass;
 use crate::token_validity;
 use crate::token_import;
 use crate::water_consumption;
-use jni::objects::{JLongArray, JObject, JString};
+use jni::objects::{JLongArray, JObject, JString, JValue};
 use jni::sys::{jboolean, jlong, jlongArray, jstring};
 use jni::sys::jint;
 use jni::JNIEnv;
@@ -770,4 +771,116 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeAppUpdatesShouldChec
     } else {
         0
     }
+}
+
+fn with_auth_tagger<T>(
+    env: &mut JNIEnv,
+    action: impl FnOnce(&mut Option<&mut dyn FnMut(&str) -> Option<String>>) -> T,
+) -> T {
+    let mut tagger = |value: &str| -> Option<String> {
+        let jvalue = env.new_string(value).ok()?;
+        let obj = JObject::from(jvalue);
+        let result = env
+            .call_static_method(
+                "com/water/widget/AuthRedactor",
+                "tagFor",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                &[JValue::Object(&obj)],
+            )
+            .ok()?;
+        let value = result.l().ok()?;
+        if value.is_null() {
+            return None;
+        }
+        let jstr = JString::from(value);
+        env.get_string(&jstr).ok().map(Into::into)
+    };
+    let mut slot: Option<&mut dyn FnMut(&str) -> Option<String>> = Some(&mut tagger);
+    action(&mut slot)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAuthRedactorIsSensitiveKey(
+    mut env: JNIEnv,
+    _this: JObject,
+    key: JString,
+) -> jboolean {
+    let Some(key) = read_string(&mut env, &key) else {
+        return 0;
+    };
+    if auth_redactor::is_sensitive_key(&key) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAuthRedactorIsSensitivePath(
+    mut env: JNIEnv,
+    _this: JObject,
+    path: JString,
+) -> jboolean {
+    let Some(path) = read_string(&mut env, &path) else {
+        return 0;
+    };
+    if auth_redactor::is_sensitive_path(&path) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAuthRedactorScrubFreeText(
+    mut env: JNIEnv,
+    _this: JObject,
+    text: JString,
+) -> jstring {
+    let Some(text) = read_string(&mut env, &text) else {
+        return ptr::null_mut();
+    };
+    let result = with_auth_tagger(&mut env, |tagger| {
+        auth_redactor::scrub_free_text(&text, tagger)
+    });
+    to_jstring(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAuthRedactorMaskUrl(
+    mut env: JNIEnv,
+    _this: JObject,
+    url: JString,
+) -> jstring {
+    let Some(url) = read_string(&mut env, &url) else {
+        return ptr::null_mut();
+    };
+    let result = with_auth_tagger(&mut env, |tagger| auth_redactor::mask_url(&url, tagger));
+    to_jstring(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAuthRedactorSummarize(
+    mut env: JNIEnv,
+    _this: JObject,
+    body: JString,
+) -> jstring {
+    let Some(body) = read_string(&mut env, &body) else {
+        return ptr::null_mut();
+    };
+    let result = with_auth_tagger(&mut env, |tagger| auth_redactor::summarize(&body, tagger));
+    to_jstring(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAuthRedactorRedact(
+    mut env: JNIEnv,
+    _this: JObject,
+    value: JString,
+) -> jstring {
+    let Some(value) = read_string(&mut env, &value) else {
+        return ptr::null_mut();
+    };
+    let result = with_auth_tagger(&mut env, |tagger| auth_redactor::redact(&value, tagger));
+    to_jstring(&mut env, result)
 }

@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # `pure` keeps BLAKE3 in portable Rust so Android cross-compilation needs no C toolchain.
 blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
+fancy-regex = "0.14"
 jni = "0.21"
 md-5 = "0.10"
 regex = "1"

@@ -427,4 +427,46 @@ object RustCore {
         ensureLoaded()
         return nativeAppUpdatesShouldCheck(policy, now, last)
     }
+
+    private external fun nativeAuthRedactorIsSensitiveKey(key: String): Boolean
+
+    private external fun nativeAuthRedactorIsSensitivePath(path: String): Boolean
+
+    private external fun nativeAuthRedactorScrubFreeText(text: String): String
+
+    private external fun nativeAuthRedactorMaskUrl(url: String): String
+
+    private external fun nativeAuthRedactorSummarize(body: String): String
+
+    private external fun nativeAuthRedactorRedact(value: String): String
+
+    fun authRedactorIsSensitiveKey(key: String): Boolean {
+        ensureLoaded()
+        return nativeAuthRedactorIsSensitiveKey(key)
+    }
+
+    fun authRedactorIsSensitivePath(path: String): Boolean {
+        ensureLoaded()
+        return nativeAuthRedactorIsSensitivePath(path)
+    }
+
+    fun authRedactorScrubFreeText(text: String): String {
+        ensureLoaded()
+        return nativeAuthRedactorScrubFreeText(text)
+    }
+
+    fun authRedactorMaskUrl(url: String): String {
+        ensureLoaded()
+        return nativeAuthRedactorMaskUrl(url)
+    }
+
+    fun authRedactorSummarize(body: String): String {
+        ensureLoaded()
+        return nativeAuthRedactorSummarize(body)
+    }
+
+    fun authRedactorRedact(value: String): String {
+        ensureLoaded()
+        return nativeAuthRedactorRedact(value)
+    }
 }
