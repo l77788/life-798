@@ -24,6 +24,7 @@ pub mod task_log;
 pub mod task_run;
 pub mod token_validity;
 pub mod token_import;
+pub mod usage_ledger;
 pub mod water_consumption;
 pub mod water_estimate;
 pub mod widget_palette;

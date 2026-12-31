@@ -19,6 +19,7 @@ use crate::task_protocol;
 use crate::task_pass;
 use crate::token_validity;
 use crate::token_import;
+use crate::usage_ledger;
 use crate::water_consumption;
 use crate::water_estimate;
 use crate::wallet;
@@ -1489,4 +1490,147 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeScoreExchangeIsCompl
             0
         }
     }
+}
+
+fn with_day_key<T>(
+    env: &mut JNIEnv,
+    action: impl FnOnce(&mut dyn FnMut(i64) -> String) -> T,
+) -> T {
+    let mut day_key = |time_millis: i64| -> String {
+        let result = env.call_static_method(
+            "com/water/widget/ui/UsageHistoryStore",
+            "dayKeyFor",
+            "(J)Ljava/lang/String;",
+            &[JValue::Long(time_millis)],
+        );
+        if let Ok(value) = result {
+            if let Ok(object) = value.l() {
+                if !object.is_null() {
+                    let string = JString::from(object);
+                    let owned = match env.get_string(&string) {
+                        Ok(text) => Some(String::from(text)),
+                        Err(_) => None,
+                    };
+                    if let Some(text) = owned {
+                        return text;
+                    }
+                }
+            }
+        }
+        String::new()
+    };
+    action(&mut day_key)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUsageLedgerMerge(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    score_json: JString,
+) -> jstring {
+    let (Some(state_json), Some(score_json)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &score_json),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = with_day_key(&mut env, |day_key| {
+        usage_ledger::merge(&state_json, &score_json, day_key)
+    });
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUsageLedgerRecordLocal(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    history_key: JString,
+    time_millis: jlong,
+    amount: jint,
+) -> jstring {
+    let (Some(state_json), Some(history_key)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &history_key),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = with_day_key(&mut env, |day_key| {
+        usage_ledger::record_local(
+            &state_json,
+            &history_key,
+            time_millis,
+            i64::from(amount),
+            day_key,
+        )
+    });
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUsageLedgerHasBillTotal(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    bill_key: JString,
+) -> jboolean {
+    let (Some(state_json), Some(bill_key)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &bill_key),
+    ) else {
+        return 0;
+    };
+    match usage_ledger::has_bill_total(&state_json, &bill_key) {
+        Ok(true) => 1,
+        _ => 0,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUsageLedgerMarkBillWithoutCharge(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    bill_key: JString,
+) -> jstring {
+    let (Some(state_json), Some(bill_key)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &bill_key),
+    ) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, usage_ledger::mark_bill_without_charge(&state_json, &bill_key))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeUsageLedgerToUiState(
+    mut env: JNIEnv,
+    _this: JObject,
+    state_json: JString,
+    today_key: JString,
+    month_prefix: JString,
+    year_prefix: JString,
+    visible: jboolean,
+    volume_ml: jdouble,
+    amount_yuan: jdouble,
+) -> jstring {
+    let (Some(state_json), Some(today_key), Some(month_prefix), Some(year_prefix)) = (
+        read_string(&mut env, &state_json),
+        read_string(&mut env, &today_key),
+        read_string(&mut env, &month_prefix),
+        read_string(&mut env, &year_prefix),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = usage_ledger::to_ui_state(
+        &state_json,
+        &today_key,
+        &month_prefix,
+        &year_prefix,
+        visible != 0,
+        volume_ml,
+        amount_yuan,
+    );
+    jstring_result(&mut env, result)
 }

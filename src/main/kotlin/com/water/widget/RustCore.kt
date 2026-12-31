@@ -743,4 +743,62 @@ object RustCore {
         ensureLoaded()
         return nativeScoreExchangeIsCompleted(responseJson, expectedBillId)
     }
+
+    private external fun nativeUsageLedgerMerge(stateJson: String, scoreJson: String): String
+
+    private external fun nativeUsageLedgerRecordLocal(
+        stateJson: String,
+        historyKey: String,
+        timeMillis: Long,
+        amount: Int
+    ): String
+
+    private external fun nativeUsageLedgerHasBillTotal(stateJson: String, billKey: String): Boolean
+
+    private external fun nativeUsageLedgerMarkBillWithoutCharge(stateJson: String, billKey: String): String
+
+    private external fun nativeUsageLedgerToUiState(
+        stateJson: String,
+        todayKey: String,
+        monthPrefix: String,
+        yearPrefix: String,
+        visible: Boolean,
+        volumeMl: Double,
+        amountYuan: Double
+    ): String
+
+    fun usageLedgerMerge(stateJson: String, scoreJson: String): String {
+        ensureLoaded()
+        return nativeUsageLedgerMerge(stateJson, scoreJson)
+    }
+
+    fun usageLedgerRecordLocal(stateJson: String, historyKey: String, timeMillis: Long, amount: Int): String {
+        ensureLoaded()
+        return nativeUsageLedgerRecordLocal(stateJson, historyKey, timeMillis, amount)
+    }
+
+    fun usageLedgerHasBillTotal(stateJson: String, billKey: String): Boolean {
+        ensureLoaded()
+        return nativeUsageLedgerHasBillTotal(stateJson, billKey)
+    }
+
+    fun usageLedgerMarkBillWithoutCharge(stateJson: String, billKey: String): String {
+        ensureLoaded()
+        return nativeUsageLedgerMarkBillWithoutCharge(stateJson, billKey)
+    }
+
+    fun usageLedgerToUiState(
+        stateJson: String,
+        todayKey: String,
+        monthPrefix: String,
+        yearPrefix: String,
+        visible: Boolean,
+        volumeMl: Double,
+        amountYuan: Double
+    ): String {
+        ensureLoaded()
+        return nativeUsageLedgerToUiState(
+            stateJson, todayKey, monthPrefix, yearPrefix, visible, volumeMl, amountYuan
+        )
+    }
 }

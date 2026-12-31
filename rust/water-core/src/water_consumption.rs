@@ -150,7 +150,7 @@ fn read_device_id(record: &Map<String, Value>, data: Option<&Map<String, Value>>
     None
 }
 
-fn normalize_epoch_millis(value: i64) -> i64 {
+pub(crate) fn normalize_epoch_millis(value: i64) -> i64 {
     if value <= 0 {
         0
     } else if value < 10_000_000_000 {
@@ -371,7 +371,7 @@ pub fn bill_settled_id_since(
     None
 }
 
-fn is_consumption(record: &Map<String, Value>, data: Option<&Map<String, Value>>) -> bool {
+pub(crate) fn is_consumption(record: &Map<String, Value>, data: Option<&Map<String, Value>>) -> bool {
     let default_type = data.map(|d| opt_int(d, "type", MIN_I32)).unwrap_or(MIN_I32);
     opt_int(record, "type", default_type) == 107
 }
@@ -390,7 +390,7 @@ fn read_non_zero(obj: Option<&Map<String, Value>>, key: &str) -> Option<i64> {
     }
 }
 
-fn read_spent_score(record: &Map<String, Value>, data: Option<&Map<String, Value>>) -> i64 {
+pub(crate) fn read_spent_score(record: &Map<String, Value>, data: Option<&Map<String, Value>>) -> i64 {
     if let Some(value) = read_non_zero(data, "spend") {
         return value.abs();
     }
@@ -617,4 +617,3 @@ mod tests {
         assert_eq!(None, bill_from_view_full(&view, "other", since, "", true));
     }
 }
-
