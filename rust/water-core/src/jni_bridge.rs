@@ -27,6 +27,7 @@ use crate::token_import;
 use crate::usage_ledger;
 use crate::use_score;
 use crate::water_consumption;
+use crate::water_bill_log;
 use crate::water_estimate;
 use crate::wallet;
 use crate::widget_palette;
@@ -1865,4 +1866,44 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeClockOffset(
         None => "null".to_string(),
     };
     to_jstring(&mut env, raw)
+}
+
+fn bill_log_result(env: &mut JNIEnv, result: Result<String, String>) -> jstring {
+    match result {
+        Ok(value) => to_jstring(env, value),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalStateException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillLogList(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    let result = water_bill_log::list(&input_json);
+    bill_log_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterBillLogPayment(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    bill_id: JString,
+) -> jstring {
+    let (Some(json_text), Some(bill_id)) = (
+        read_string(&mut env, &json_text),
+        read_string(&mut env, &bill_id),
+    ) else {
+        return ptr::null_mut();
+    };
+    let result = water_bill_log::payment(&json_text, &bill_id);
+    bill_log_result(&mut env, result)
 }

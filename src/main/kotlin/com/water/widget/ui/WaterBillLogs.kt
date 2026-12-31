@@ -1,11 +1,11 @@
 package com.water.widget.ui
 
-import com.water.widget.WaterBillParser
+import com.water.widget.RustCore
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToLong
 
 data class PaymentPartUiState(val label: String, val value: String)
 
@@ -24,67 +24,48 @@ data class WaterBillLogUiState(
  * 接水消费记录。/bill/lst-owner 只说明有哪些接水账单，
  * 金额与支付明细要逐张从 /bill/view-full 取。
  * 解析失败抛 [IllegalStateException]，message 即界面文案。
+ *
+ * 列表过滤/去重/排序与支付明细拆分（礼品金/现金/积分抵扣、渠道文案、金额校验）
+ * 已迁移到 Rust（`rust/water-core/src/water_bill_log.rs`）；时间文本仍由 Kotlin
+ * 用原 `SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)` 预格式化后传入。
  */
 object WaterBillLogParser {
     fun list(json: JSONObject?): List<WaterBillLogUiState> {
-        if (json == null || json.optInt("code", -1) != 0) error("接水记录获取失败，请下拉重试")
-        val records = json.optJSONArray("data") ?: error("接水记录格式异常，请稍后重试")
-        val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
-        return (0 until records.length())
-            .mapNotNull(records::optJSONObject)
-            .filter { isSettledWaterBill(it) && it.optString("id").isNotBlank() }
-            .distinctBy { it.optString("id") }
-            .sortedByDescending(::occurredAt)
-            .map { bill ->
-                WaterBillLogUiState(
-                    id = bill.optString("id"),
-                    timeText = fmt.format(Date(occurredAt(bill))),
-                    title = bill.optJSONObject("dev")?.optString("name")?.takeIf(String::isNotBlank) ?: "接水消费"
-                )
+        val timeTexts = JSONArray()
+        val records = json?.optJSONArray("data")
+        if (records != null) {
+            val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+            for (i in 0 until records.length()) {
+                val bill = records.optJSONObject(i)
+                timeTexts.put(if (bill == null) "" else fmt.format(Date(occurredAt(bill))))
             }
+        }
+        val input = JSONObject()
+            .put("json", json?.toString() ?: JSONObject.NULL)
+            .put("timeTexts", timeTexts)
+        val arr = JSONArray(RustCore.waterBillLogList(input.toString()))
+        val out = ArrayList<WaterBillLogUiState>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out += WaterBillLogUiState(
+                id = obj.getString("id"),
+                timeText = obj.getString("timeText"),
+                title = obj.getString("title")
+            )
+        }
+        return out
     }
 
     fun payment(json: JSONObject?, billId: String): WaterBillPaymentUiState {
-        if (json == null || json.optInt("code", -1) != 0) error("支付明细获取失败，请重试")
-        val bill = json.optJSONObject("data")?.optJSONObject("bill") ?: error("支付明细暂不可用，请重试")
-        if (bill.optString("id") != billId || !isSettledWaterBill(bill)) error("支付明细暂不可用，请重试")
-
-        // 全部换成「厘」整数再加减，避免浮点误差。
-        val payment = mills(bill.optDouble("payment", 0.0))
-        val gift = mills(bill.optJSONObject("mk")?.optDouble("olGift", 0.0) ?: 0.0)
-        val points = if (bill.optJSONObject("promo")?.optInt("type") == 4) {
-            mills(bill.optDouble("discount", 0.0))
-        } else {
-            0L
+        val obj = JSONObject(RustCore.waterBillLogPayment(json?.toString().orEmpty(), billId))
+        val partsArr = obj.optJSONArray("parts") ?: JSONArray()
+        val parts = ArrayList<PaymentPartUiState>(partsArr.length())
+        for (i in 0 until partsArr.length()) {
+            val part = partsArr.getJSONObject(i)
+            parts += PaymentPartUiState(part.getString("label"), part.getString("value"))
         }
-        if (payment < 0 || gift < 0 || points < 0 || gift > payment) error("支付明细金额异常，请稍后重试")
-
-        val parts = buildList {
-            if (gift > 0) add(PaymentPartUiState("钱包礼品金", money(gift)))
-            val cash = payment - gift
-            if (cash > 0) add(PaymentPartUiState(cashPaymentLabel(bill.optInt("type", Int.MIN_VALUE), gift > 0), money(cash)))
-            // 1 积分 = 1 厘
-            if (points > 0) add(PaymentPartUiState("积分抵扣", "$points 积分 · ${money(points)}"))
-        }
-        return WaterBillPaymentUiState(money(payment + points), parts)
+        return WaterBillPaymentUiState(totalText = obj.getString("totalText"), parts = parts)
     }
-
-    private fun cashPaymentLabel(type: Int, hasGift: Boolean): String = when (type) {
-        11, 12, 13 -> "微信支付"
-        21, 22, 23, 24 -> "支付宝支付"
-        31 -> "翼支付"
-        41, 43 -> "云闪付支付"
-        51 -> "招商银行支付"
-        52 -> "农行支付"
-        92 -> "余额支付"
-        93 -> "一卡通支付"
-        else -> if (hasGift) "其他金额支付" else "金额支付（渠道未标明）"
-    }
-
-    private fun isSettledWaterBill(bill: JSONObject) =
-        WaterBillParser.isSupportedPaymentType(bill.optInt("type", Int.MIN_VALUE)) &&
-            bill.optInt("cata") == 6 &&
-            bill.optInt("status") == 3
 
     private fun occurredAt(bill: JSONObject): Long {
         val updated = millis(bill.optLong("utime", 0L))
@@ -92,9 +73,4 @@ object WaterBillLogParser {
     }
 
     private fun millis(value: Long) = if (value in 1 until 10_000_000_000L) value * 1000L else value
-
-    /** 非有限值记为 -1，让上面的金额校验报异常。 */
-    private fun mills(yuan: Double) = if (yuan.isFinite()) (yuan * 1000).roundToLong() else -1L
-
-    private fun money(mills: Long) = "¥${String.format(Locale.CHINA, "%.2f", mills / 1000.0)}"
 }

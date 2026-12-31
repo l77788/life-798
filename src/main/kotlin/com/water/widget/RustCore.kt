@@ -919,4 +919,18 @@ object RustCore {
         val raw = nativeIlifeClockOffset(serverDateMillis, nowMillis)
         return if (raw == "null") null else raw.toLong()
     }
+
+    private external fun nativeWaterBillLogList(inputJson: String): String
+
+    private external fun nativeWaterBillLogPayment(jsonText: String, billId: String): String
+
+    fun waterBillLogList(inputJson: String): String {
+        ensureLoaded()
+        return nativeWaterBillLogList(inputJson)
+    }
+
+    fun waterBillLogPayment(jsonText: String, billId: String): String {
+        ensureLoaded()
+        return nativeWaterBillLogPayment(jsonText, billId)
+    }
 }
