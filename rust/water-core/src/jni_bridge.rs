@@ -14,6 +14,7 @@ use crate::rate_limiter;
 use crate::signer;
 use crate::task_notification;
 use crate::task_log;
+use crate::task_lease;
 use crate::task_run;
 use crate::task_protocol;
 use crate::task_pass;
@@ -1633,4 +1634,43 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeUsageLedgerToUiState
         amount_yuan,
     );
     jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLeaseTryAcquire(
+    mut env: JNIEnv,
+    _this: JObject,
+    accounts_json: JString,
+) -> jstring {
+    let Some(accounts_json) = read_string(&mut env, &accounts_json) else {
+        return ptr::null_mut();
+    };
+    match task_lease::try_acquire_global(&accounts_json) {
+        Ok(Some(value)) => to_jstring(&mut env, value),
+        Ok(None) => ptr::null_mut(),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskLeaseRelease(
+    mut env: JNIEnv,
+    _this: JObject,
+    owner_id: jlong,
+    keys_json: JString,
+) -> jboolean {
+    let Some(keys_json) = read_string(&mut env, &keys_json) else {
+        return 0;
+    };
+    match task_lease::release_global(owner_id as u64, &keys_json) {
+        Ok(true) => 1,
+        Ok(false) => 0,
+        Err(message) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", message);
+            0
+        }
+    }
 }

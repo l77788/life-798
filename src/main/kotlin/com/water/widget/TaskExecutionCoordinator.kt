@@ -1,5 +1,7 @@
 package com.water.widget
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -9,6 +11,9 @@ import java.util.concurrent.TimeUnit
  *
  * 同一批次会占有账户 phone、uid 和所有非空 Token；任一标识重合时，后续入口不能重复调度。
  * Token 限速器同样在进程内共享，避免不同 Activity 对同一个凭据各自计时。
+ *
+ * 账户标识生成、冲突检测、原子占用与按所有者释放已迁移到 Rust
+ * （`rust/water-core/src/task_lease.rs`），本类保留延迟释放调度与共享限速器。
  */
 object TaskExecutionCoordinator {
     // IlifeApi 的连接超时和读取超时各为 15 秒，窗口需覆盖最坏的串行超时。
@@ -22,30 +27,36 @@ object TaskExecutionCoordinator {
         internal val keys: Set<String>
     )
 
-    private val ownerByKey = mutableMapOf<String, Long>()
     private val delayedReleases = mutableMapOf<Long, ScheduledFuture<*>>()
-    private var nextOwnerId = 0L
 
     /** 所有任务入口共用，确保跨 Activity 的同 Token 请求仍保持间隔。 */
     val tokenRateLimiter = TokenTaskRateLimiter()
 
     @Synchronized
     fun tryAcquire(accounts: List<Account>): Lease? {
-        val keys = accounts.flatMap(::accountKeys).toSet()
-        if (keys.any(ownerByKey::containsKey)) return null
-
-        val ownerId = ++nextOwnerId
-        keys.forEach { key -> ownerByKey[key] = ownerId }
-        return Lease(ownerId, keys)
+        val input = JSONArray()
+        for (account in accounts) {
+            input.put(
+                JSONObject()
+                    .put("phone", account.phone ?: JSONObject.NULL)
+                    .put("uid", account.uid ?: JSONObject.NULL)
+                    .put("token", account.token ?: JSONObject.NULL)
+                    .put("appToken", account.appToken ?: JSONObject.NULL)
+            )
+        }
+        val raw = RustCore.taskLeaseTryAcquire(input.toString()) ?: return null
+        val obj = JSONObject(raw)
+        val keysArray = obj.getJSONArray("keys")
+        val keys = LinkedHashSet<String>(keysArray.length())
+        for (i in 0 until keysArray.length()) keys += keysArray.getString(i)
+        return Lease(obj.getLong("ownerId"), keys)
     }
 
     /** 正常完成时立即释放批次所有权。重复释放安全。 */
     @Synchronized
     fun release(lease: Lease) {
         delayedReleases.remove(lease.ownerId)?.cancel(false)
-        lease.keys.forEach { key ->
-            if (ownerByKey[key] == lease.ownerId) ownerByKey.remove(key)
-        }
+        RustCore.taskLeaseRelease(lease.ownerId, JSONArray(lease.keys.toList()).toString())
     }
 
     /**
@@ -61,12 +72,5 @@ object TaskExecutionCoordinator {
             TimeUnit.MILLISECONDS
         )
         delayedReleases[lease.ownerId] = future
-    }
-
-    private fun accountKeys(account: Account): List<String> = buildList {
-        account.phone?.trim()?.takeIf(String::isNotEmpty)?.let { add("phone:$it") }
-        account.uid?.trim()?.takeIf(String::isNotEmpty)?.let { add("uid:$it") }
-        account.token?.trim()?.takeIf(String::isNotEmpty)?.let { add("token:$it") }
-        account.appToken?.trim()?.takeIf(String::isNotEmpty)?.let { add("token:$it") }
     }
 }

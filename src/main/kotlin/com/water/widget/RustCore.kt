@@ -801,4 +801,18 @@ object RustCore {
             stateJson, todayKey, monthPrefix, yearPrefix, visible, volumeMl, amountYuan
         )
     }
+
+    private external fun nativeTaskLeaseTryAcquire(accountsJson: String): String?
+
+    private external fun nativeTaskLeaseRelease(ownerId: Long, keysJson: String): Boolean
+
+    fun taskLeaseTryAcquire(accountsJson: String): String? {
+        ensureLoaded()
+        return nativeTaskLeaseTryAcquire(accountsJson)
+    }
+
+    fun taskLeaseRelease(ownerId: Long, keysJson: String): Boolean {
+        ensureLoaded()
+        return nativeTaskLeaseRelease(ownerId, keysJson)
+    }
 }
