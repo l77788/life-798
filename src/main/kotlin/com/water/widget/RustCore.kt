@@ -1078,4 +1078,36 @@ object RustCore {
         ensureLoaded()
         return nativeIlifeDeviceStopResult(jsonText, token)
     }
+
+    private external fun nativeWidgetDeviceActionLabel(
+        hasSession: Boolean,
+        sessionDeviceId: String,
+        phaseLabel: String,
+        hasDid: Boolean,
+        did: String
+    ): String
+
+    private external fun nativeWidgetShortLabel(action: String): String
+
+    private external fun nativeWidgetTaskTexts(inputJson: String): String
+
+    fun widgetDeviceActionLabel(
+        hasSession: Boolean,
+        sessionDeviceId: String,
+        phaseLabel: String,
+        did: String?
+    ): String {
+        ensureLoaded()
+        return nativeWidgetDeviceActionLabel(hasSession, sessionDeviceId, phaseLabel, did != null, did ?: "")
+    }
+
+    fun widgetShortLabel(action: String): String {
+        ensureLoaded()
+        return nativeWidgetShortLabel(action)
+    }
+
+    fun widgetTaskTexts(inputJson: String): String {
+        ensureLoaded()
+        return nativeWidgetTaskTexts(inputJson)
+    }
 }

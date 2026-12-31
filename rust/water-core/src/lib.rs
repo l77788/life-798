@@ -37,4 +37,5 @@ pub mod water_consumption;
 pub mod water_bill_log;
 pub mod water_estimate;
 pub mod widget_palette;
+pub mod widget_text;
 pub mod wallet;

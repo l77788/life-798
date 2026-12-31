@@ -14,7 +14,8 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.os.BundleCompat
 import com.water.widget.ui.UsageHistoryStore
-import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 桌面小部件共用的取数与动作封装。
@@ -61,52 +62,33 @@ object WidgetSupport {
         val idleDeviceStatus = if (did.isNullOrEmpty()) "未配置设备" else "待机"
         val deviceAction = deviceActionLabel(did)
 
-        val scoreText = if (account != null && account.score > 0) {
-            String.format(Locale.CHINA, "%,d", account.score)
-        } else {
-            "--"
-        }
         val run = TaskRunRepository.state.value
-        val gained = run.totalGained
-        val finishedWithGain = !run.running && run.result != TaskRunResult.NONE && gained > 0
-        val taskStatus = when {
-            run.running -> "运行中 +$gained"
-            finishedWithGain -> "$scoreText · 本次 +$gained"
-            else -> scoreText
-        }
-        val taskCompact = when {
-            run.running -> "运行中 +$gained"
-            finishedWithGain -> "积分 $scoreText · +$gained"
-            else -> "积分 $scoreText"
-        }
-
         val accountKey = account?.phone?.takeIf { it.isNotEmpty() } ?: account?.uid.orEmpty()
         val usage = UsageHistoryStore.mergeAndRead(context, accountKey, null)
-        val usageText = if (usage.todayWaterText == "--") {
-            "今日暂无用水"
-        } else {
-            "今日 ${usage.todayWaterText} · ${usage.todayCostText}"
+        val lanes = JSONArray()
+        for (lane in run.lanes) {
+            lanes.put(JSONObject().put("phase", lane.phase.name).put("currentTask", lane.currentTask))
         }
+        val texts = JSONObject(RustCore.widgetTaskTexts(JSONObject()
+            .put("score", account?.score ?: 0)
+            .put("running", run.running)
+            .put("result", run.result.name)
+            .put("totalGained", run.totalGained)
+            .put("lanes", lanes)
+            .put("todayWaterText", usage.todayWaterText)
+            .put("todayCostText", usage.todayCostText)
+            .toString()))
 
         return Info(
             deviceName = deviceName,
             deviceStatus = session ?: idleDeviceStatus,
             deviceCompact = deviceAction,
             deviceAction = deviceAction,
-            deviceActionShort = deviceAction.removeSuffix("设备"),
-            taskStatus = taskStatus,
-            taskCompact = taskCompact,
-            taskDetail = when {
-                run.running -> run.lanes.firstOrNull {
-                    it.phase != TaskLanePhase.COMPLETED && it.phase != TaskLanePhase.FAILED
-                }?.currentTask ?: "正在执行积分任务"
-                run.result == TaskRunResult.COMPLETED -> "本次任务已完成"
-                run.result == TaskRunResult.PARTIAL -> "部分任务未完成，可在应用内查看"
-                run.result == TaskRunResult.FAILED -> "任务失败，可在应用内查看"
-                run.result == TaskRunResult.CANCELLED -> "任务已停止"
-                else -> "点击执行积分任务"
-            },
-            usageText = usageText
+            deviceActionShort = RustCore.widgetShortLabel(deviceAction),
+            taskStatus = texts.getString("taskStatus"),
+            taskCompact = texts.getString("taskCompact"),
+            taskDetail = texts.getString("taskDetail"),
+            usageText = texts.getString("usageText")
         )
     }
 
@@ -119,11 +101,12 @@ object WidgetSupport {
     @JvmStatic
     fun deviceActionLabel(did: String?): String {
         val control = WaterControl.current()
-        return if (control != null && !did.isNullOrEmpty() && control.deviceId == did) {
-            control.phase.label
-        } else {
-            "启动设备"
-        }
+        return RustCore.widgetDeviceActionLabel(
+            control != null,
+            control?.deviceId.orEmpty(),
+            control?.phase?.label.orEmpty(),
+            did
+        )
     }
 
     /**

@@ -33,6 +33,7 @@ use crate::water_bill_log;
 use crate::water_estimate;
 use crate::wallet;
 use crate::widget_palette;
+use crate::widget_text;
 use jni::objects::{JByteArray, JLongArray, JObject, JString, JValue};
 use jni::sys::{jboolean, jdouble, jint, jlong, jlongArray, jstring};
 use jni::JNIEnv;
@@ -2196,4 +2197,59 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeDeviceStopResul
         return ptr::null_mut();
     };
     to_jstring(&mut env, ilife_request::device_stop_result(&json_text, &token))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetDeviceActionLabel(
+    mut env: JNIEnv,
+    _this: JObject,
+    has_session: jboolean,
+    session_device_id: JString,
+    phase_label: JString,
+    has_did: jboolean,
+    did: JString,
+) -> jstring {
+    let (Some(session_device_id), Some(phase_label), Some(did)) = (
+        read_string(&mut env, &session_device_id),
+        read_string(&mut env, &phase_label),
+        read_string(&mut env, &did),
+    ) else {
+        return ptr::null_mut();
+    };
+    let did_opt = if has_did != 0 {
+        Some(did.as_str())
+    } else {
+        None
+    };
+    let label = widget_text::device_action_label(
+        has_session != 0,
+        &session_device_id,
+        &phase_label,
+        did_opt,
+    );
+    to_jstring(&mut env, label)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetShortLabel(
+    mut env: JNIEnv,
+    _this: JObject,
+    action: JString,
+) -> jstring {
+    let Some(action) = read_string(&mut env, &action) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, widget_text::short_label(&action))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWidgetTaskTexts(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, widget_text::build_texts(&input_json))
 }
