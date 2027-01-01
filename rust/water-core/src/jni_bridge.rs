@@ -20,6 +20,7 @@ use crate::score_ui;
 use crate::signer;
 use crate::task_notification;
 use crate::task_log;
+use crate::task_done;
 use crate::task_lease;
 use crate::task_run;
 use crate::task_ui;
@@ -2329,4 +2330,86 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeDiagRepeatReset(
     _this: JObject,
 ) {
     let _ = diag_repeat::reset_global();
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeTaskTodayDoneCounts(
+    mut env: JNIEnv,
+    _this: JObject,
+    score_json: JString,
+    start_millis: jlong,
+) -> jstring {
+    let Some(score_json) = read_string(&mut env, &score_json) else {
+        return ptr::null_mut();
+    };
+    to_jstring(
+        &mut env,
+        task_done::today_done_counts(&score_json, start_millis),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeIlifeFavoriteResult(
+    mut env: JNIEnv,
+    _this: JObject,
+    json_text: JString,
+    remove: jboolean,
+) -> jstring {
+    let Some(json_text) = read_string(&mut env, &json_text) else {
+        return ptr::null_mut();
+    };
+    to_jstring(
+        &mut env,
+        ilife_request::favorite_result(&json_text, remove != 0),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletAccountKey(
+    mut env: JNIEnv,
+    _this: JObject,
+    phone: JString,
+    app_token: JString,
+) -> jstring {
+    let (Some(phone), Some(app_token)) = (
+        read_string(&mut env, &phone),
+        read_string(&mut env, &app_token),
+    ) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, wallet::account_key(&phone, &app_token))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletAccountDisplayName(
+    mut env: JNIEnv,
+    _this: JObject,
+    name: JString,
+    has_name: jboolean,
+    phone: JString,
+    has_phone: jboolean,
+) -> jstring {
+    let name = if has_name != 0 {
+        read_string(&mut env, &name)
+    } else {
+        None
+    };
+    let phone = if has_phone != 0 {
+        read_string(&mut env, &phone)
+    } else {
+        None
+    };
+    to_jstring(
+        &mut env,
+        wallet::account_display_name(name.as_deref(), phone.as_deref()),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletMoneyText(
+    mut env: JNIEnv,
+    _this: JObject,
+    value: jdouble,
+) -> jstring {
+    to_jstring(&mut env, wallet::money_text(value))
 }

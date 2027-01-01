@@ -4,6 +4,7 @@
 
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
+use crate::water_estimate::format_half_up;
 
 #[derive(Clone, Debug)]
 struct ParsedWallet {
@@ -443,6 +444,38 @@ pub fn score_is_completed(response_json: &str, expected_bill_id: &str) -> Result
     Ok(opt_int(bill, "status", -1) == 3)
 }
 
+/// Mirrors `WalletActivity.walletAccountKey`: phone, NUL, lower-case hex
+/// SHA-256 of the app token. Used to detect whether the loaded account changed.
+pub fn account_key(phone: &str, app_token: &str) -> String {
+    format!(
+        "{}\u{0000}{}",
+        phone,
+        crate::usage_ledger::fingerprint(app_token)
+    )
+}
+
+/// Mirrors `WalletActivity`'s private `Account.displayName()`:
+/// first non-blank of name/phone (returned as-is), else "当前账户".
+pub fn account_display_name(name: Option<&str>, phone: Option<&str>) -> String {
+    if let Some(name) = name {
+        if !name.trim().is_empty() {
+            return name.to_string();
+        }
+    }
+    if let Some(phone) = phone {
+        if !phone.trim().is_empty() {
+            return phone.to_string();
+        }
+    }
+    "当前账户".to_string()
+}
+
+/// Mirrors `WalletActivity`'s `Double.money()`:
+/// `String.format(Locale.CHINA, "%.2f", value)`.
+pub fn money_text(value: f64) -> String {
+    format_half_up(value, 2)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -622,5 +655,39 @@ mod tests {
         assert!(!score_is_completed(&bill(1), "bill-1").unwrap());
         assert!(score_is_completed(&bill(3), "different-bill").is_err());
         assert!(score_is_completed(&success_data(json!({})), "bill-1").is_err());
+    }
+
+    #[test]
+    fn wallet_account_key_combines_phone_and_sha256_of_app_token() {
+        let key = account_key("13800000000", "abc");
+        assert_eq!(
+            "13800000000\u{0000}ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            key
+        );
+        assert_eq!(
+            format!("13800000000\u{0000}{}", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+            account_key("13800000000", "")
+        );
+        assert_ne!(account_key("13800000000", "token-a"), account_key("13800000000", "token-b"));
+    }
+
+    #[test]
+    fn account_display_name_prefers_nonblank_name_then_phone_then_placeholder() {
+        assert_eq!("小明", account_display_name(Some("小明"), Some("13800000000")));
+        assert_eq!(" 小明 ", account_display_name(Some(" 小明 "), None));
+        assert_eq!("13800000000", account_display_name(Some("   "), Some("13800000000")));
+        assert_eq!("13800000000", account_display_name(None, Some("13800000000")));
+        assert_eq!("当前账户", account_display_name(Some(""), Some("  ")));
+        assert_eq!("当前账户", account_display_name(None, None));
+    }
+
+    #[test]
+    fn money_text_matches_java_half_up_two_decimals() {
+        assert_eq!("12.50", money_text(12.5));
+        assert_eq!("0.00", money_text(0.0));
+        assert_eq!("1000.00", money_text(1000.0));
+        assert_eq!("2.68", money_text(2.675));
+        assert_eq!("-2.50", money_text(-2.5));
+        assert_eq!("-0.00", money_text(-0.004));
     }
 }

@@ -80,6 +80,33 @@ pub fn device_stop_result(json_text: &str, token: &str) -> String {
     }
 }
 
+/// Mirrors the result branch of `IlifeApi.setFavoriteDevice`: code 0 reports
+/// "已同步收藏" or "已移除", -99 reports `TOKEN_EXPIRED`, otherwise the
+/// server `msg` with a `code=<code>` fallback.
+pub fn favorite_result(json_text: &str, remove: bool) -> String {
+    let root = parse_object(json_text).unwrap_or_default();
+    let code = opt_int(&root, "code", -999);
+    let msg = opt_string(&root, "msg", "");
+    let (text, error): (Option<String>, Option<String>) = if code == 0 {
+        (
+            Some(if remove { "已移除" } else { "已同步收藏" }.to_string()),
+            None,
+        )
+    } else if code == -99 {
+        (None, Some("TOKEN_EXPIRED".to_string()))
+    } else {
+        (
+            None,
+            Some(if msg.is_empty() {
+                format!("code={code}")
+            } else {
+                msg
+            }),
+        )
+    };
+    json!({ "text": text, "error": error }).to_string()
+}
+
 /// Mirrors `IlifeApi.rechargeOrderBody`.
 pub fn recharge_order_body(endpoint_id: &str, owner_id: &str, product_id: &str) -> String {
     json!({
@@ -223,5 +250,26 @@ mod tests {
         .unwrap();
         assert!(!failed["error"].as_str().unwrap().contains("secret-token"));
         assert!(failed["error"].as_str().unwrap().contains("code=-1"));
+    }
+
+    #[test]
+    fn favorite_result_maps_success_expired_and_failure_codes() {
+        let parse = |text: String| -> Value { serde_json::from_str(&text).unwrap() };
+        let added = parse(favorite_result(r#"{"code":0,"msg":"ok"}"#, false));
+        assert_eq!("已同步收藏", added["text"]);
+        assert!(added["error"].is_null());
+        let removed = parse(favorite_result(r#"{"code":0}"#, true));
+        assert_eq!("已移除", removed["text"]);
+        assert!(removed["error"].is_null());
+        let expired = parse(favorite_result(r#"{"code":-99}"#, false));
+        assert!(expired["text"].is_null());
+        assert_eq!("TOKEN_EXPIRED", expired["error"]);
+        let server = parse(favorite_result(r#"{"code":-1,"msg":"设备不存在"}"#, true));
+        assert!(server["text"].is_null());
+        assert_eq!("设备不存在", server["error"]);
+        let fallback = parse(favorite_result(r#"{"code":-1,"msg":""}"#, false));
+        assert_eq!("code=-1", fallback["error"]);
+        let malformed = parse(favorite_result("not-json", false));
+        assert_eq!("code=-999", malformed["error"]);
     }
 }

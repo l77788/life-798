@@ -722,15 +722,11 @@ public class IlifeApi {
                 JSONObject json = new JSONObject(
                         httpRawApp("GET", url, null, acc.appToken, "1,1", OfficialProtocol.APP)
                 );
-                int code = json.optInt("code", -999);
-                if (code == 0) {
-                    cb.onResult(remove ? "已移除" : "已同步收藏", null);
-                } else if (code == -99) {
-                    cb.onResult(null, "TOKEN_EXPIRED");
-                } else {
-                    String msg = json.optString("msg", "");
-                    cb.onResult(null, msg.isEmpty() ? "code=" + code : msg);
-                }
+                JSONObject out = new JSONObject(
+                        RustCore.INSTANCE.ilifeFavoriteResult(json.toString(), remove));
+                cb.onResult(
+                        out.isNull("text") ? null : out.getString("text"),
+                        out.isNull("error") ? null : out.getString("error"));
             } catch (Exception e) {
                 cb.onResult(null, e.getMessage());
             }

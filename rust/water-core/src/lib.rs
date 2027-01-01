@@ -26,6 +26,7 @@ pub mod task_protocol;
 pub mod task_pass;
 pub mod task_notification;
 pub mod task_log;
+pub mod task_done;
 pub mod task_lease;
 pub mod task_ui;
 pub mod task_run;

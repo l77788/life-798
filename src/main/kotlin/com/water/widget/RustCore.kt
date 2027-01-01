@@ -1152,4 +1152,44 @@ object RustCore {
         ensureLoaded()
         nativeDiagRepeatReset()
     }
+
+    private external fun nativeTaskTodayDoneCounts(scoreJson: String, startMillis: Long): String
+
+    private external fun nativeIlifeFavoriteResult(jsonText: String, remove: Boolean): String
+
+    private external fun nativeWalletAccountKey(phone: String, appToken: String): String
+
+    private external fun nativeWalletAccountDisplayName(
+        name: String,
+        hasName: Boolean,
+        phone: String,
+        hasPhone: Boolean
+    ): String
+
+    private external fun nativeWalletMoneyText(value: Double): String
+
+    fun taskTodayDoneCounts(scoreJson: String, startMillis: Long): String {
+        ensureLoaded()
+        return nativeTaskTodayDoneCounts(scoreJson, startMillis)
+    }
+
+    fun ilifeFavoriteResult(jsonText: String, remove: Boolean): String {
+        ensureLoaded()
+        return nativeIlifeFavoriteResult(jsonText, remove)
+    }
+
+    fun walletAccountKey(phone: String, appToken: String): String {
+        ensureLoaded()
+        return nativeWalletAccountKey(phone, appToken)
+    }
+
+    fun walletAccountDisplayName(name: String?, phone: String?): String {
+        ensureLoaded()
+        return nativeWalletAccountDisplayName(name ?: "", name != null, phone ?: "", phone != null)
+    }
+
+    fun walletMoneyText(value: Double): String {
+        ensureLoaded()
+        return nativeWalletMoneyText(value)
+    }
 }

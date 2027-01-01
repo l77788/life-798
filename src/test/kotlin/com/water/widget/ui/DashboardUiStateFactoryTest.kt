@@ -83,8 +83,13 @@ class DashboardUiStateFactoryTest {
     @Test
     fun `消费流水可按今日本月本年汇总并换算预计饮水量`() {
         val account = Account("示例账户").apply { token = "token" }
-        val now = java.util.Calendar.getInstance().timeInMillis
+        val nowCalendar = java.util.Calendar.getInstance()
+        val now = nowCalendar.timeInMillis
         val earlierThisYear = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -1) }.timeInMillis
+        // 一月份时「上个月」属于去年，不计入本年汇总；其他月份则属于本年。
+        val previousMonthSameYear = java.util.Calendar.getInstance().apply {
+            timeInMillis = earlierThisYear
+        }.get(java.util.Calendar.YEAR) == nowCalendar.get(java.util.Calendar.YEAR)
         val scoreJson = JSONObject()
             .put("code", 0)
             .put("data", JSONArray()
@@ -108,10 +113,10 @@ class DashboardUiStateFactoryTest {
 
         assertEquals("¥0.25", state.usage.todayCostText)
         assertEquals("¥0.25", state.usage.monthCostText)
-        assertEquals("¥0.41", state.usage.yearCostText)
+        assertEquals(if (previousMonthSameYear) "¥0.41" else "¥0.25", state.usage.yearCostText)
         assertEquals("780 ml", state.usage.todayWaterText)
         assertEquals("780 ml", state.usage.monthWaterText)
-        assertEquals("1.3 L", state.usage.yearWaterText)
+        assertEquals(if (previousMonthSameYear) "1.3 L" else "780 ml", state.usage.yearWaterText)
     }
 
     @Test
