@@ -7,8 +7,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.pager.HorizontalPager
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +66,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -86,13 +91,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,6 +109,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.water.widget.R
 import com.water.widget.AppThemeMode
 import com.water.widget.AppUpdates
 import com.water.widget.BuildConfig
@@ -191,6 +200,25 @@ fun DashboardScreen(
     var showSupportDialog by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize().background(colors.background)) {
+        Image(
+            painter = painterResource(R.drawable.bocchi_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize()
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0x99070912),
+                            Color(0xB3070912),
+                            Color(0xE6070912)
+                        )
+                    )
+                )
+        )
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -386,57 +414,171 @@ private fun HomeTab(
 
 @Composable
 private fun DashboardTitle(title: String, modifier: Modifier = Modifier) {
-    Text(
-        text = title,
+    Row(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.onBackground,
-        fontSize = 28.sp,
-        fontWeight = FontWeight.Bold,
-        lineHeight = 34.sp
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.secondary
+                        )
+                    )
+                )
+        )
+        Text(
+            text = title,
+            color = MaterialTheme.colorScheme.onBackground,
+            style = WaterTypography.headline
+        )
+    }
 }
 
 @Composable
 private fun HeroCard(state: DashboardSummaryUiState, onAccountAction: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val cardColor = colors.secondaryContainer
-    val contentColor = colors.onSecondaryContainer
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = cardColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val shape = WaterShapeTokens.prominent
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(218.dp)
+            .clip(shape)
     ) {
+        Image(
+            painter = painterResource(R.drawable.bocchi_hero),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize()
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xF5070912),
+                            Color(0xD9070912),
+                            Color(0x70070912),
+                            Color(0x00070912)
+                        )
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0x33070912),
+                            Color(0x00070912),
+                            Color(0x88070912)
+                        )
+                    )
+                )
+        )
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 15.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("账号", color = contentColor.copy(alpha = 0.70f), fontSize = 12.sp)
-                    Text(state.accountTitle, color = contentColor, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (state.hasAccount) {
-                        Text(state.accountSubtitle, color = contentColor, fontSize = 12.sp)
+            Column(Modifier.fillMaxWidth(0.68f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Default.WaterDrop,
+                        contentDescription = null,
+                        tint = Color(0xFFFF8FC0),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        "小水滴 · 个人版",
+                        color = Color(0xFFFFB8D8),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    state.accountTitle,
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    lineHeight = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (state.hasAccount) {
+                    Text(
+                        state.accountSubtitle,
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    onClick = onAccountAction,
+                    shape = RoundedCornerShape(50),
+                    color = Color(0x33101222),
+                    contentColor = Color.White,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            if (state.hasAccount) "切换账号" else "去登录",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (state.hasAccount) {
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
-                TextButton(onClick = onAccountAction) {
-                    Text(if (state.hasAccount) "切换账号" else "去登录", fontWeight = FontWeight.SemiBold)
-                    if (state.hasAccount) Icon(Icons.Default.KeyboardArrowDown, contentDescription = null,
-                        modifier = Modifier.size(18.dp))
-                }
             }
-            if (state.hasAccount) {
-                HorizontalDivider(color = contentColor.copy(alpha = 0.12f))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("可用额度", Modifier.weight(1f), color = contentColor, fontSize = 13.sp)
-                    Text(state.scoreTitle, color = contentColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.fillMaxWidth(0.68f)) {
+                if (state.hasAccount) {
+                    Text("可用额度", color = Color(0xFFFFB8D8).copy(alpha = 0.9f), fontSize = 11.sp)
+                    Text(
+                        state.scoreTitle,
+                        color = Color.White,
+                        style = WaterTypography.display.copy(fontSize = 30.sp, lineHeight = 34.sp)
+                    )
+                    Text(
+                        state.scoreSubtitle,
+                        color = Color.White.copy(alpha = 0.86f),
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Text(
+                        "登录后添加设备，即可使用出水控制。",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
                 }
-                Text(state.scoreSubtitle, color = contentColor, fontSize = 12.sp)
-            } else {
-                Text("登录后添加设备，即可使用出水控制。", color = contentColor, fontSize = 13.sp)
             }
         }
     }
@@ -444,28 +586,70 @@ private fun HeroCard(state: DashboardSummaryUiState, onAccountAction: () -> Unit
 
 @Composable
 private fun TodayOverviewCard(usage: WaterUsageUiState) {
-    InfoCard(title = "今天概览", subtitle = usage.syncNote) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            UsageMetric(
-                label = "今日用水花费",
-                value = usage.todayCostText,
-                accent = MaterialTheme.colorScheme.primaryContainer,
-                content = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.weight(1f)
-            )
-            if (usage.showWaterEstimate) {
+    val colors = MaterialTheme.colorScheme
+    val brand = WaterThemeTokens.brand
+    Card(
+        shape = WaterShapeTokens.card,
+        colors = CardDefaults.cardColors(containerColor = Color(0xD9101322)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Brush.linearGradient(brand.heroGradient)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.WaterDrop,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                    Text("今天概览", style = WaterTypography.title, color = colors.onSurface)
+                    Text(
+                        usage.syncNote,
+                        fontSize = 11.sp,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.height(13.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 UsageMetric(
-                    label = "今日估算水量",
-                    value = usage.todayWaterText,
-                    accent = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    label = "今日花费",
+                    value = usage.todayCostText,
+                    accent = brand.sakuraGradient,
+                    content = Color(0xFFFFD6E8),
+                    icon = Icons.Default.AccountBalanceWallet,
                     modifier = Modifier.weight(1f)
                 )
+                if (usage.showWaterEstimate) {
+                    UsageMetric(
+                        label = "今日水量",
+                        value = usage.todayWaterText,
+                        accent = brand.skyGradient,
+                        content = Color(0xFFC9F4FF),
+                        icon = Icons.Default.WaterDrop,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-        }
-        if (usage.showWaterEstimate) {
-            Text("水量按统一比例估算，不区分设备", Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (usage.showWaterEstimate) {
+                Text(
+                    "水量按统一比例估算，不区分设备",
+                    Modifier.padding(top = 10.dp),
+                    style = WaterTypography.caption,
+                    color = colors.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -474,18 +658,32 @@ private fun TodayOverviewCard(usage: WaterUsageUiState) {
 private fun UsageMetric(
     label: String,
     value: String,
-    accent: Color,
+    accent: List<Color>,
     content: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = WaterShapeTokens.card,
-        color = accent
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Brush.linearGradient(accent))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, color = content.copy(alpha = 0.78f), fontSize = 12.sp)
-            Text(value, color = content, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = content.copy(alpha = 0.9f),
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(label, color = content.copy(alpha = 0.78f), fontSize = 12.sp)
+            }
+            Text(value, color = Color.White, style = WaterTypography.number)
         }
     }
 }
@@ -522,13 +720,28 @@ internal fun DeviceCard(
     }
     Card(
         shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = Color(0xCC101322)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("设备", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Brush.linearGradient(WaterThemeTokens.brand.heroGradient)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.WaterDrop,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("我的设备", style = WaterTypography.title, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         if (state.devices.isEmpty()) {
                             "暂无设备"
@@ -539,11 +752,26 @@ internal fun DeviceCard(
                         fontSize = 12.sp
                     )
                 }
-                IconButton(onClick = onFetchDevices, enabled = state.hasAccount && !syncing) {
-                    Icon(Icons.Default.Refresh, contentDescription = "同步设备")
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0x22FFFFFF),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                ) {
+                    IconButton(onClick = onFetchDevices, enabled = state.hasAccount && !syncing) {
+                        Icon(Icons.Default.Refresh, contentDescription = "同步设备")
+                    }
                 }
-                IconButton(onClick = onAddDevice, enabled = state.hasAccount) {
-                    Icon(Icons.Default.Add, contentDescription = "添加设备")
+                Spacer(Modifier.width(4.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0x44FF5CA8),
+                    contentColor = Color.White,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                ) {
+                    IconButton(onClick = onAddDevice, enabled = state.hasAccount) {
+                        Icon(Icons.Default.Add, contentDescription = "添加设备")
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -660,26 +888,52 @@ private fun DeviceListItem(
     onStop: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(18.dp)
+    val selected = device.isControlCenterDevice
     val containerColor by animateColorAsState(
-        targetValue = if (device.isControlCenterDevice) {
-            colors.primaryContainer
+        targetValue = if (selected) {
+            Color(0xE61B1428)
         } else {
-            colors.surfaceVariant
+            Color(0xB3101322)
         },
         label = "deviceCardColor"
     )
     Card(
         onClick = onSelect,
         modifier = modifier,
-        shape = WaterShapeTokens.card,
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(
+            1.dp,
+            if (selected) colors.primary.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.08f)
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (selected) {
+                            Brush.linearGradient(listOf(colors.primary, colors.tertiary))
+                        } else {
+                            Brush.linearGradient(listOf(Color(0xFF1B2740), Color(0xFF141B30)))
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.WaterDrop,
+                    contentDescription = null,
+                    tint = if (selected) Color.White else Color(0xFF9BE7FF),
+                    modifier = Modifier.size(21.dp)
+                )
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     device.name,
@@ -689,38 +943,65 @@ private fun DeviceListItem(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(device.id, color = colors.onSurfaceVariant, fontSize = 12.sp,
+                Text(device.id, color = colors.onSurfaceVariant, fontSize = 11.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (device.isControlCenterDevice) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.primary,
-                        contentColor = colors.onPrimary
-                    ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (selected) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(12.dp)
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(colors.primary))
+                            Text("当前设备", color = Color(0xFFFFB8D8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    val stateText = when {
+                        running -> "运行中"
+                        starting -> "启动中…"
+                        stopping -> "停止中…"
+                        else -> null
+                    }
+                    if (stateText != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (running) colors.secondary else colors.tertiary)
                             )
-                            Text("控制中心默认", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stateText,
+                                color = if (running) Color(0xFFC9F4FF) else colors.onSurfaceVariant,
+                                fontSize = 11.sp
+                            )
                         }
                     }
                 }
             }
             IconButton(onClick = onManage) {
-                Icon(Icons.Default.MoreVert, contentDescription = "管理设备")
+                Icon(Icons.Default.MoreVert, contentDescription = "管理设备", tint = colors.onSurfaceVariant)
             }
             Button(
                 onClick = if (running) onStop else onStart,
                 enabled = canStart && !starting && !stopping,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (running || stopping) colors.error else colors.primary,
+                    contentColor = if (running || stopping) colors.onError else colors.onPrimary
+                )
             ) {
-                Text(if (running || stopping) "停止" else "启动")
+                Text(
+                    if (running || stopping) "停止" else "启动",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -852,9 +1133,9 @@ private fun UsageSummaryItem(label: String, cost: String, water: String?, modifi
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.padding(start = 4.dp), fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(shape = WaterShapeTokens.card, color = MaterialTheme.colorScheme.surface) {
+        Text(title, Modifier.padding(start = 4.dp), fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold, color = Color(0xFFFFB8D8))
+        Surface(shape = WaterShapeTokens.card, color = Color(0xCC101322)) {
             Column(content = content)
         }
     }
@@ -862,13 +1143,13 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
 
 @Composable
 internal fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = Color(0x99101322), tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0x44FF5CA8), Color(0x334CD7FF)))), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = Color(0xFFFFD6E8))
             }
             Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
             Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
@@ -886,13 +1167,13 @@ internal fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit = {}
 ) {
-    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = Color(0x99101322), tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0x44FF5CA8), Color(0x334CD7FF)))), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = Color(0xFFFFD6E8))
             }
             Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
             androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
@@ -1004,35 +1285,23 @@ private fun BottomTabs(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (backdrop != null) {
-                    Modifier.textureBlur(
-                        backdrop = backdrop,
-                        shape = RectangleShape,
-                        blurRadius = 44f,
-                        colors = BlurColors(
-                            blendColors = listOf(BlendColorEntry(colors.surface.copy(alpha = 0.64f)))
-                        )
-                    )
-                } else {
-                    Modifier
-                }
-            )
+            .padding(horizontal = 18.dp, vertical = 8.dp)
             .windowInsetsPadding(WindowInsets.navigationBars),
-        shape = RectangleShape,
-        color = if (backdrop != null) Color.Transparent else colors.surface.copy(alpha = 0.94f),
+        shape = RoundedCornerShape(26.dp),
+        color = Color(0xEE111422),
         contentColor = colors.onSurface,
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+        shadowElevation = 12.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(68.dp)
+                .height(64.dp)
         ) {
             val itemWidth = maxWidth / DashboardTab.entries.size
-            val indicatorWidth = minOf(itemWidth - 16.dp, 64.dp)
-            Surface(
+            val indicatorWidth = minOf(itemWidth - 20.dp, 64.dp)
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset {
@@ -1044,11 +1313,11 @@ private fun BottomTabs(
                         )
                         IntOffset(
                             x = (itemWidth * pagerPosition + (itemWidth - indicatorWidth) / 2).roundToPx(),
-                            y = 5.dp.roundToPx()
+                            y = 6.dp.roundToPx()
                         )
                     }
                     .width(indicatorWidth)
-                    .height(32.dp)
+                    .height(30.dp)
                     .graphicsLayer {
                         val pagerPosition = (
                             pagerState.currentPage + pagerState.currentPageOffsetFraction
@@ -1059,10 +1328,10 @@ private fun BottomTabs(
                         val transitionPhase = abs(sin(PI * pagerPosition)).toFloat()
                         scaleX = 1f - 0.18f * transitionPhase
                         scaleY = 1f - 0.10f * transitionPhase
-                    },
-                shape = RoundedCornerShape(16.dp),
-                color = colors.secondaryContainer
-            ) {}
+                    }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(colors.primary, colors.tertiary)))
+            )
             Row(modifier = Modifier.fillMaxSize().selectableGroup()) {
                 BottomTab(
                     tab = DashboardTab.CONTROL,
@@ -1096,9 +1365,13 @@ private fun RowScope.BottomTab(
 ) {
     val colors = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
-    val contentColor by animateColorAsState(
-        if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-        label = "bottomTabContent"
+    val iconColor by animateColorAsState(
+        if (selected) Color.White else colors.onSurfaceVariant,
+        label = "bottomTabIcon"
+    )
+    val labelColor by animateColorAsState(
+        if (selected) Color(0xFFFFB8D8) else colors.onSurfaceVariant,
+        label = "bottomTabLabel"
     )
     Surface(
         modifier = Modifier
@@ -1113,21 +1386,22 @@ private fun RowScope.BottomTab(
             ),
         shape = RectangleShape,
         color = Color.Transparent,
-        contentColor = contentColor
+        contentColor = iconColor
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(5.dp))
-            Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = iconColor)
             }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = tab.label,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                color = labelColor,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
         }
@@ -1136,15 +1410,31 @@ private fun RowScope.BottomTab(
 
 @Composable
 private fun InfoCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Card(
         shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = Color(0xD9101322)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.verticalGradient(listOf(colors.primary, colors.secondary)))
+                )
+                Text(
+                    title,
+                    Modifier.padding(start = 8.dp),
+                    style = WaterTypography.title,
+                    color = colors.onSurface
+                )
+            }
             if (subtitle.isNotBlank()) {
-                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(subtitle, Modifier.padding(start = 12.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(14.dp))
             } else {
                 Spacer(Modifier.height(12.dp))
