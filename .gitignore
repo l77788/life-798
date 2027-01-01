@@ -3,6 +3,7 @@
 .kotlin/
 build/
 app/build/
+rust/target/
 captures/
 .cxx/
 .externalNativeBuild/

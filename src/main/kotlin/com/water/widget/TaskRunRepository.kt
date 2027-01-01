@@ -6,6 +6,8 @@ import com.water.widget.ui.TaskLogFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 任务批次的进程级权威状态。
@@ -51,18 +53,21 @@ data class TaskRunState(
     val result: TaskRunResult = TaskRunResult.NONE
 )
 
-/** 纯状态归约器，Android 之外的 JVM 测试可直接验证任务状态与日志聚合。 */
+/**
+ * 纯状态归约器，Android 之外的 JVM 测试可直接验证任务状态与日志聚合。
+ *
+ * 归约规则已迁移到 Rust（`rust/water-core/src/task_run.rs`），本类负责
+ * 数据类与 JSON 的编解码并通过 RustCore JNI 调用。
+ */
 object TaskRunReducer {
-    fun start(lanes: List<TaskLaneState>): TaskRunState = TaskRunState(
-        running = true,
-        lanes = lanes,
-        result = TaskRunResult.NONE
-    )
-
-    fun appendLog(state: TaskRunState, rawLine: String): TaskRunState {
-        val logs = TaskLogFormatter.append(state.logs, rawLine)
-        return if (logs === state.logs) state else state.copy(logs = logs)
+    fun start(lanes: List<TaskLaneState>): TaskRunState {
+        val array = JSONArray()
+        for (lane in lanes) array.put(laneJson(lane))
+        return parseState(RustCore.taskRunStart(array.toString()))
     }
+
+    fun appendLog(state: TaskRunState, rawLine: String): TaskRunState =
+        parseState(RustCore.taskRunAppendLog(stateJson(state), rawLine))
 
     fun updateLane(
         state: TaskRunState,
@@ -71,64 +76,80 @@ object TaskRunReducer {
         accountLabel: String? = null,
         currentTask: String? = null,
         phase: TaskLanePhase? = null
-    ): TaskRunState = state.copy(
-        lanes = state.lanes.map { lane ->
-            if (lane.laneId != laneId) {
-                lane
-            } else {
-                lane.copy(
-                    accountIndex = accountIndex ?: lane.accountIndex,
-                    accountLabel = accountLabel ?: lane.accountLabel,
-                    currentTask = currentTask ?: lane.currentTask,
-                    phase = phase ?: lane.phase
-                )
-            }
-        }
-    )
-
-    fun addPoints(state: TaskRunState, laneId: Int, points: Int): TaskRunState {
-        if (points <= 0) return state
-        return state.copy(
-            totalGained = state.totalGained + points,
-            lanes = state.lanes.map { lane ->
-                if (lane.laneId == laneId) lane.copy(gained = lane.gained + points) else lane
-            }
-        )
+    ): TaskRunState {
+        val patch = JSONObject()
+        if (accountIndex != null) patch.put("accountIndex", accountIndex)
+        if (accountLabel != null) patch.put("accountLabel", accountLabel)
+        if (currentTask != null) patch.put("currentTask", currentTask)
+        if (phase != null) patch.put("phase", phase.name)
+        return parseState(RustCore.taskRunUpdateLane(stateJson(state), laneId, patch.toString()))
     }
+
+    fun addPoints(state: TaskRunState, laneId: Int, points: Int): TaskRunState =
+        parseState(RustCore.taskRunAddPoints(stateJson(state), laneId, points))
 
     fun completeLane(state: TaskRunState, laneId: Int): TaskRunState =
-        updateLane(
-            state = state,
-            laneId = laneId,
-            currentTask = "本通道已完成",
-            phase = TaskLanePhase.COMPLETED
-        )
+        parseState(RustCore.taskRunCompleteLane(stateJson(state), laneId))
 
-    fun finish(state: TaskRunState, partial: Boolean = false): TaskRunState = state.copy(
-        running = false,
-        lanes = state.lanes.map {
-            it.copy(currentTask = "已完成", phase = TaskLanePhase.COMPLETED)
-        },
-        result = if (partial) TaskRunResult.PARTIAL else TaskRunResult.COMPLETED
-    )
+    fun finish(state: TaskRunState, partial: Boolean = false): TaskRunState =
+        parseState(RustCore.taskRunFinish(stateJson(state), partial))
 
-    fun cancel(state: TaskRunState, message: String): TaskRunState {
-        val withMessage = appendLog(state, message)
-        return withMessage.copy(
-            running = false,
-            result = TaskRunResult.CANCELLED
-        )
+    fun cancel(state: TaskRunState, message: String): TaskRunState =
+        parseState(RustCore.taskRunCancel(stateJson(state), message))
+
+    fun fail(state: TaskRunState, message: String): TaskRunState =
+        parseState(RustCore.taskRunFail(stateJson(state), message))
+
+    private fun laneJson(lane: TaskLaneState): JSONObject = JSONObject()
+        .put("laneId", lane.laneId)
+        .put("laneCount", lane.laneCount)
+        .put("accountIndex", lane.accountIndex)
+        .put("accountCount", lane.accountCount)
+        .put("accountLabel", lane.accountLabel)
+        .put("currentTask", lane.currentTask)
+        .put("phase", lane.phase.name)
+        .put("gained", lane.gained)
+
+    private fun stateJson(state: TaskRunState): String {
+        val lanes = JSONArray()
+        for (lane in state.lanes) lanes.put(laneJson(lane))
+        val logs = JSONArray()
+        for (line in state.logs) logs.put(line)
+        return JSONObject()
+            .put("running", state.running)
+            .put("totalGained", state.totalGained)
+            .put("logs", logs)
+            .put("lanes", lanes)
+            .put("result", state.result.name)
+            .toString()
     }
 
-    fun fail(state: TaskRunState, message: String): TaskRunState {
-        val withMessage = appendLog(state, message)
-        return withMessage.copy(
-            running = false,
-            lanes = withMessage.lanes.map {
-                if (it.phase == TaskLanePhase.COMPLETED) it
-                else it.copy(currentTask = "运行失败", phase = TaskLanePhase.FAILED)
-            },
-            result = TaskRunResult.FAILED
+    private fun parseState(raw: String): TaskRunState {
+        val obj = JSONObject(raw)
+        val lanesArr = obj.optJSONArray("lanes") ?: JSONArray()
+        val lanes = ArrayList<TaskLaneState>(lanesArr.length())
+        for (i in 0 until lanesArr.length()) {
+            val lane = lanesArr.getJSONObject(i)
+            lanes += TaskLaneState(
+                laneId = lane.getInt("laneId"),
+                laneCount = lane.getInt("laneCount"),
+                accountIndex = lane.optInt("accountIndex", 0),
+                accountCount = lane.getInt("accountCount"),
+                accountLabel = lane.optString("accountLabel", ""),
+                currentTask = lane.optString("currentTask", "准备运行"),
+                phase = TaskLanePhase.valueOf(lane.optString("phase", "PREPARING")),
+                gained = lane.optInt("gained", 0)
+            )
+        }
+        val logsArr = obj.optJSONArray("logs") ?: JSONArray()
+        val logs = ArrayList<String>(logsArr.length())
+        for (i in 0 until logsArr.length()) logs += logsArr.getString(i)
+        return TaskRunState(
+            running = obj.getBoolean("running"),
+            totalGained = obj.optInt("totalGained", 0),
+            logs = logs,
+            lanes = lanes,
+            result = TaskRunResult.valueOf(obj.optString("result", "NONE"))
         )
     }
 }

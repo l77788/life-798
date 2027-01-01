@@ -1,5 +1,8 @@
 package com.water.widget
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 data class DailySignInRule(
     val weekMask: Int,
     val score: Int,
@@ -25,9 +28,11 @@ data class DailySignInPlan(
         get() = adId.isNotBlank() && !alreadySigned
 }
 
+/**
+ * 每日签到与连签奖励规划。核心规则已迁移到 Rust
+ * （`rust/water-core/src/daily_sign_in.rs`），本类只负责 JNI 入参/结果适配。
+ */
 object DailySignInPlanner {
-    private const val VALID_WEEK_MASK = 0b1111111
-
     fun plan(
         weekMask: Int,
         weekDay: Int,
@@ -35,36 +40,35 @@ object DailySignInPlanner {
         score: Int,
         rules: List<DailySignInRule> = emptyList()
     ): DailySignInPlan {
-        require(weekDay in 1..7)
-        val normalizedWeek = weekMask and VALID_WEEK_MASK
-        val todayBit = 1 shl (weekDay - 1)
-        val alreadySigned = normalizedWeek and todayBit != 0
-        val newWeek = normalizedWeek or todayBit
-        val rewards = if (alreadySigned) {
-            emptyList()
-        } else {
-            rules.mapNotNull { rule ->
-                val ruleMask = rule.weekMask
-                val validRule = ruleMask > 0 && ruleMask and VALID_WEEK_MASK == ruleMask && rule.score > 0
-                val wasSatisfied = normalizedWeek and ruleMask == ruleMask
-                val isSatisfied = newWeek and ruleMask == ruleMask
-                if (validRule && !wasSatisfied && isSatisfied) {
-                    DailySignInReward(rule.score, rule.description.trim())
-                } else {
-                    null
-                }
-            }
+        val rulesJson = JSONArray()
+        for (rule in rules) {
+            rulesJson.put(
+                JSONObject()
+                    .put("weekMask", rule.weekMask)
+                    .put("score", rule.score)
+                    .put("description", rule.description)
+            )
         }
-        val baseScore = score.coerceAtLeast(0)
-        val bonusScore = rewards.sumOf { it.score }
+        val obj = JSONObject(
+            RustCore.dailySignInPlan(weekMask, weekDay, adId.orEmpty(), score, rulesJson.toString())
+        )
+        val rewardArray = obj.optJSONArray("rewards") ?: JSONArray()
+        val rewards = ArrayList<DailySignInReward>(rewardArray.length())
+        for (i in 0 until rewardArray.length()) {
+            val reward = rewardArray.getJSONObject(i)
+            rewards += DailySignInReward(
+                score = reward.getInt("score"),
+                description = reward.getString("description")
+            )
+        }
         return DailySignInPlan(
-            weekDay = weekDay,
-            adId = adId.orEmpty().trim(),
-            alreadySigned = alreadySigned,
-            newWeek = newWeek,
-            baseScore = baseScore,
-            bonusScore = bonusScore,
-            totalScore = baseScore + bonusScore,
+            weekDay = obj.getInt("weekDay"),
+            adId = obj.getString("adId"),
+            alreadySigned = obj.getBoolean("alreadySigned"),
+            newWeek = obj.getInt("newWeek"),
+            baseScore = obj.getInt("baseScore"),
+            bonusScore = obj.getInt("bonusScore"),
+            totalScore = obj.getInt("totalScore"),
             rewards = rewards
         )
     }

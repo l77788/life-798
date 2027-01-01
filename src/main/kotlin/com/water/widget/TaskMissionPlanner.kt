@@ -1,6 +1,7 @@
 package com.water.widget
 
 import org.json.JSONArray
+import org.json.JSONObject
 
 enum class TaskPlatform { MAIN, APP }
 
@@ -23,58 +24,53 @@ data class MissionWorkItem(
 
 object TaskMissionPlanner {
     fun merge(mainMissions: JSONArray?, appMissions: JSONArray?): List<PlannedMission> {
-        val out = mutableListOf<PlannedMission>()
-        val seen = mutableSetOf<String>()
-
-        fun addAll(arr: JSONArray?, platform: TaskPlatform) {
-            if (arr == null) return
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val refId = obj.optString("refId", "")
-                if (refId.isBlank() || !seen.add(refId)) continue
-                out += PlannedMission(
-                    refId = refId,
-                    name = obj.optString("name", obj.optString("title", "任务")),
-                    score = obj.optInt("score", 0),
-                    limit = obj.optInt("limit", 0),
-                    platform = platform
-                )
-            }
+        val arr = JSONArray(RustCore.taskMergeMissions(mainMissions?.toString(), appMissions?.toString()))
+        val out = ArrayList<PlannedMission>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out += PlannedMission(
+                refId = obj.getString("refId"),
+                name = obj.getString("name"),
+                score = obj.getInt("score"),
+                limit = obj.getInt("limit"),
+                platform = TaskPlatform.valueOf(obj.getString("platform"))
+            )
         }
-
-        addAll(mainMissions, TaskPlatform.MAIN)
-        addAll(appMissions, TaskPlatform.APP)
         return out
     }
 
     /**
-     * 官方 3.1.11 起激励视频任务（1705776998）已改为广告平台服务端 SSV 回调发分，
-     * 客户端直接调用 score-send 会固定返回「版本过低，请更新APP版本」，直接跳过。
+     * 过滤与拆轮规则已迁移到 Rust（`rust/water-core/src/mission.rs`）：
+     * 官方 3.1.11 起激励视频任务 1705776998 需广告平台 SSV 回调发分，直接跳过；
+     * 名称含「免费权益 / 借贷 / 贷款」的任务同样过滤。
      */
-    private val SKIPPED_REF_IDS = setOf("1705776998")
-
     fun buildWork(missions: List<PlannedMission>, doneCount: Map<String, Int>, maxItems: Int = 30): List<MissionWorkItem> {
-        val out = mutableListOf<MissionWorkItem>()
+        val missionsJson = JSONArray()
         for (mission in missions) {
-            if (shouldSkip(mission.refId, mission.name)) continue
-            if (mission.refId.isBlank() || mission.score <= 0 || mission.limit <= 0) continue
-            val remaining = (mission.limit - (doneCount[mission.refId] ?: 0)).coerceAtLeast(0)
-            if (remaining <= 0) continue
-            for (round in 1..remaining) {
-                out += MissionWorkItem(
-                    refId = mission.refId,
-                    name = mission.name,
-                    score = mission.score,
-                    round = round,
-                    total = remaining,
-                    platform = mission.platform
-                )
-                if (out.size >= maxItems) return out
-            }
+            missionsJson.put(
+                JSONObject()
+                    .put("refId", mission.refId)
+                    .put("name", mission.name)
+                    .put("score", mission.score)
+                    .put("limit", mission.limit)
+                    .put("platform", mission.platform.name)
+            )
+        }
+        val countsJson = JSONObject()
+        for ((refId, count) in doneCount) countsJson.put(refId, count)
+        val arr = JSONArray(RustCore.taskBuildWork(missionsJson.toString(), countsJson.toString(), maxItems))
+        val out = ArrayList<MissionWorkItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out += MissionWorkItem(
+                refId = obj.getString("refId"),
+                name = obj.getString("name"),
+                score = obj.getInt("score"),
+                round = obj.getInt("round"),
+                total = obj.getInt("total"),
+                platform = TaskPlatform.valueOf(obj.getString("platform"))
+            )
         }
         return out
     }
-
-    private fun shouldSkip(refId: String, name: String): Boolean =
-        refId in SKIPPED_REF_IDS || listOf("免费权益", "借贷", "贷款").any { name.contains(it) }
 }

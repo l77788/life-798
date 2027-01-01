@@ -1101,12 +1101,11 @@ class TaskForegroundService : Service() {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val out = mutableMapOf<String, Int>()
-        val items = scoreJson.optJSONArray("data") ?: return out
-        for (index in 0 until items.length()) {
-            val item = items.optJSONObject(index) ?: continue
-            if (item.optLong("ctime", 0L) < start) continue
-            val adId = item.optJSONObject("data")?.optString("adId", "").orEmpty()
-            if (adId.isNotBlank()) out[adId] = (out[adId] ?: 0) + 1
+        val counts = JSONObject(RustCore.taskTodayDoneCounts(scoreJson.toString(), start))
+        val keys = counts.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            out[key] = counts.optInt(key, 0)
         }
         return out
     }

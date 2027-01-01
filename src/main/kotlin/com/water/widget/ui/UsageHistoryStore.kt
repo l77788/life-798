@@ -1,23 +1,22 @@
 package com.water.widget.ui
 
 import android.content.Context
+import com.water.widget.RustCore
 import com.water.widget.WaterConsumption
 import com.water.widget.WaterEstimate
 import com.water.widget.WaterUsageSettings
-import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.Calendar
-import java.util.LinkedHashSet
 import java.util.Locale
 
 /**
  * 将服务端当前可见的积分流水与本地确认的设备账单合并到日汇总。
  * 服务端缩短流水窗口时，已经记录到本地的历史不会随之减少。
  *
- * 同一次接水在两处都有记录：账单（金额支付 + 积分抵扣的合计）和
- * type=107 积分流水（只含积分部分，data.sn 即账单 id）。两者按账单 id 合并、取较大值，
- * 所以台账口径是「账单合计」。
+ * 账本核心（去重、撤销旧误计、账单差额补记、按日汇总与 UI 文案）已迁移到
+ * Rust（`rust/water-core/src/usage_ledger.rs`），本对象只负责 SharedPreferences
+ * 持久化与账户 key 摘要。
  */
 object UsageHistoryStore {
     private const val PREFS = "usage_history_v1"
@@ -66,234 +65,86 @@ object UsageHistoryStore {
     private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
+
+    /** 本地时区日期键（yyyy-MM-dd），由 Rust 账本通过 JNI 回调。 */
+    @JvmStatic
+    fun dayKeyFor(timeMillis: Long): String {
+        val date = Calendar.getInstance().apply { timeInMillis = timeMillis }
+        return String.format(
+            Locale.ROOT,
+            "%04d-%02d-%02d",
+            date.get(Calendar.YEAR),
+            date.get(Calendar.MONTH) + 1,
+            date.get(Calendar.DAY_OF_MONTH)
+        )
+    }
 }
 
-/** 已入账的一张账单：记在哪天、记了多少、是否已是账单合计（而不只是积分部分）。 */
-internal data class BillEntry(val day: String, val amount: Int, val isTotal: Boolean)
+/**
+ * 已入账账本的轻量适配器：状态保存在 JSON 字符串中，核心逻辑在 Rust。
+ */
+internal class UsageHistoryLedger() {
+    private var state: String = "{}"
 
-internal class UsageHistoryLedger(
-    private val seen: LinkedHashSet<String> = LinkedHashSet(),
-    private val dayTotals: MutableMap<String, Int> = linkedMapOf(),
-    private var localThrough: Long = 0L,
-    private val bills: MutableMap<String, BillEntry> = linkedMapOf()
-) {
     fun merge(scoreJson: JSONObject?): Boolean {
-        if (scoreJson == null || scoreJson.optInt("code", -999) != 0) return false
-        val records = scoreJson.optJSONArray("data") ?: return false
-        var changed = false
-        for (index in 0 until records.length()) {
-            val record = records.optJSONObject(index) ?: continue
-            val data = record.optJSONObject("data")
-            val amount = readSpentScore(record, data)
-            if (amount <= 0) continue
-            val time = normalizeEpochMillis(record.optLong("ctime", 0L))
-            if (!isConsumption(record, data)) {
-                // 只撤销旧版本确实累计过的同一条流水，不清空窗口外的历史。
-                if (seen.remove(fingerprint(recordIdentity(record)))) {
-                    val day = dayKey(time)
-                    dayTotals[day] = (dayTotals[day] ?: 0) - amount
-                    changed = true
-                }
-                continue
-            }
-            val billId = data?.optString("sn", "")?.trim().orEmpty()
-            if (billId.isNotEmpty()) {
-                // 旧版本按流水自身 id 累计过的，撤掉后改挂到账单名下，才能和账单来源去重。
-                if (seen.remove(fingerprint(recordIdentity(record)))) {
-                    val day = dayKey(time)
-                    dayTotals[day] = (dayTotals[day] ?: 0) - amount
-                    changed = true
-                }
-                if (recordBill("bill:id:$billId", time, amount, isTotal = false)) changed = true
-                continue
-            }
-            if (time <= localThrough) continue
-            if (record(recordIdentity(record), time, amount)) changed = true
-        }
-        return changed
+        if (scoreJson == null) return false
+        val out = JSONObject(RustCore.usageLedgerMerge(state, scoreJson.toString()))
+        state = out.getJSONObject("state").toString()
+        return out.getBoolean("changed")
     }
 
     fun recordLocal(historyKey: String, time: Long, amount: Int): Boolean {
-        val occurredAt = normalizeEpochMillis(time)
-        if (historyKey.isBlank() || occurredAt <= 0L || amount <= 0) return false
-        val boundaryChanged = occurredAt > localThrough
-        if (boundaryChanged) localThrough = occurredAt
-        val recorded = if (historyKey.startsWith(BILL_PREFIX)) {
-            recordBill(historyKey, occurredAt, amount, isTotal = true)
-        } else {
-            record(historyKey, occurredAt, amount)
-        }
-        return recorded || boundaryChanged
+        val out = JSONObject(RustCore.usageLedgerRecordLocal(state, historyKey, time, amount))
+        state = out.getJSONObject("state").toString()
+        return out.getBoolean("changed")
     }
 
-    fun hasBillTotal(billKey: String): Boolean = bills[fingerprint(billKey)]?.isTotal == true
+    fun hasBillTotal(billKey: String): Boolean =
+        RustCore.usageLedgerHasBillTotal(state, billKey)
 
     /** 账单没有产生扣费（启动后没接水）：只登记，免得首页每次都重新拉它的详情。 */
     fun markBillWithoutCharge(billKey: String): Boolean {
-        val key = fingerprint(billKey)
-        val existing = bills[key]
-        if (existing?.isTotal == true) return false
-        bills[key] = existing?.copy(isTotal = true) ?: BillEntry("", 0, true)
-        return true
-    }
-
-    private fun record(historyKey: String, occurredAt: Long, amount: Int): Boolean {
-        if (!seen.add(fingerprint(historyKey))) return false
-        val day = dayKey(occurredAt)
-        dayTotals[day] = (dayTotals[day] ?: 0) + amount
-        return true
-    }
-
-    /** 同一账单只累计一次；后到的金额更大（账单合计 ≥ 积分部分）就补上差额。 */
-    private fun recordBill(billKey: String, occurredAt: Long, amount: Int, isTotal: Boolean): Boolean {
-        val key = fingerprint(billKey)
-        val existing = bills[key]
-        if (existing != null) {
-            if (amount <= existing.amount && (existing.isTotal || !isTotal)) return false
-            val grow = (amount - existing.amount).coerceAtLeast(0)
-            dayTotals[existing.day] = (dayTotals[existing.day] ?: 0) + grow
-            bills[key] = BillEntry(existing.day, existing.amount + grow, existing.isTotal || isTotal)
-            return true
-        }
-        val day = dayKey(occurredAt)
-        // ponytail: 旧版本已按账单 key 累计过的，记了多少未知，只登记不再加总；
-        // 旧的混合支付账单可能少算积分部分，要精确就得重建台账。
-        if (!seen.remove(key)) dayTotals[day] = (dayTotals[day] ?: 0) + amount
-        bills[key] = BillEntry(day, amount, isTotal)
-        return true
+        val out = JSONObject(RustCore.usageLedgerMarkBillWithoutCharge(state, billKey))
+        state = out.getJSONObject("state").toString()
+        return out.getBoolean("changed")
     }
 
     fun toUiState(
         now: Calendar = Calendar.getInstance(),
         estimate: WaterEstimate = WaterEstimate()
     ): WaterUsageUiState {
-        if (dayTotals.isEmpty()) return WaterUsageUiState(showWaterEstimate = estimate.visible)
-        val todayKey = dayKey(now.timeInMillis)
-        val monthPrefix = "%04d-%02d".format(
-            Locale.ROOT,
-            now.get(Calendar.YEAR),
-            now.get(Calendar.MONTH) + 1
+        val todayKey = UsageHistoryStore.dayKeyFor(now.timeInMillis)
+        val monthPrefix = String.format(
+            Locale.ROOT, "%04d-%02d", now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1
         )
-        val yearPrefix = "%04d".format(Locale.ROOT, now.get(Calendar.YEAR))
-        val today = dayTotals[todayKey] ?: 0
-        val month = dayTotals.filterKeys { it.startsWith(monthPrefix) }.values.sum()
-        val year = dayTotals.filterKeys { it.startsWith(yearPrefix) }.values.sum()
+        val yearPrefix = String.format(Locale.ROOT, "%04d", now.get(Calendar.YEAR))
+        val out = JSONObject(
+            RustCore.usageLedgerToUiState(
+                state, todayKey, monthPrefix, yearPrefix,
+                estimate.visible, estimate.volumeMl, estimate.amountYuan
+            )
+        )
+        if (!out.optBoolean("hasData", false)) {
+            return WaterUsageUiState(showWaterEstimate = estimate.visible)
+        }
         return WaterUsageUiState(
-            todayCostText = moneyText(today),
-            monthCostText = moneyText(month),
-            yearCostText = moneyText(year),
-            todayWaterText = estimate.waterText(today),
-            monthWaterText = estimate.waterText(month),
-            yearWaterText = estimate.waterText(year),
+            todayCostText = out.getString("todayCostText"),
+            monthCostText = out.getString("monthCostText"),
+            yearCostText = out.getString("yearCostText"),
+            todayWaterText = out.getString("todayWaterText"),
+            monthWaterText = out.getString("monthWaterText"),
+            yearWaterText = out.getString("yearWaterText"),
             showWaterEstimate = estimate.visible
         )
     }
 
-    fun toJson(): JSONObject {
-        val days = JSONObject()
-        dayTotals.forEach { (day, total) -> days.put(day, total) }
-        val billJson = JSONObject()
-        bills.forEach { (key, entry) ->
-            billJson.put(
-                key,
-                JSONObject().put("day", entry.day).put("amount", entry.amount).put("total", entry.isTotal)
-            )
-        }
-        return JSONObject()
-            .put("seen", JSONArray(seen.toList()))
-            .put("days", days)
-            .put("localThrough", localThrough)
-            .put("bills", billJson)
-    }
+    fun toJson(): JSONObject = JSONObject(state)
 
     companion object {
-        private const val BILL_PREFIX = "bill:id:"
-
         fun fromJson(json: JSONObject): UsageHistoryLedger {
-            val seen = LinkedHashSet<String>()
-            json.optJSONArray("seen")?.let { array ->
-                for (index in 0 until array.length()) {
-                    array.optString(index).takeIf(String::isNotBlank)?.let(seen::add)
-                }
-            }
-            val days = linkedMapOf<String, Int>()
-            json.optJSONObject("days")?.let { values ->
-                val keys = values.keys()
-                while (keys.hasNext()) {
-                    val day = keys.next()
-                    values.optInt(day, 0).takeIf { it >= 0 }?.let { days[day] = it }
-                }
-            }
-            val bills = linkedMapOf<String, BillEntry>()
-            json.optJSONObject("bills")?.let { values ->
-                val keys = values.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    values.optJSONObject(key)?.let { entry ->
-                        bills[key] = BillEntry(
-                            entry.optString("day"),
-                            entry.optInt("amount"),
-                            entry.optBoolean("total")
-                        )
-                    }
-                }
-            }
-            return UsageHistoryLedger(seen, days, json.optLong("localThrough", 0L), bills)
+            val ledger = UsageHistoryLedger()
+            ledger.state = json.toString()
+            return ledger
         }
-
-        private fun recordIdentity(record: JSONObject): String {
-            return arrayOf("id", "sid", "serialNo", "orderId", "bizId")
-                .firstNotNullOfOrNull { key -> record.optString(key, "").takeIf(String::isNotBlank) }
-                ?: record.toString()
-        }
-
-        private fun fingerprint(value: String): String = MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-
-        private fun dayKey(time: Long): String {
-            val date = Calendar.getInstance().apply { timeInMillis = time }
-            return "%04d-%02d-%02d".format(
-                Locale.ROOT,
-                date.get(Calendar.YEAR),
-                date.get(Calendar.MONTH) + 1,
-                date.get(Calendar.DAY_OF_MONTH)
-            )
-        }
-
-        private fun readSpentScore(record: JSONObject, data: JSONObject?): Int {
-            val keys = arrayOf("spend", "score", "changeScore", "change_score", "amount", "value", "num", "points")
-            readNonZero(data, "spend")?.let { return kotlin.math.abs(it) }
-            readNonZero(record, "spend")?.let { return kotlin.math.abs(it) }
-            val type = record.optInt("type", data?.optInt("type", Int.MIN_VALUE) ?: Int.MIN_VALUE)
-            if (type != 107) return 0
-            for (key in keys) {
-                if (key != "spend") readNonZero(record, key)?.let { return kotlin.math.abs(it) }
-            }
-            if (data != null) {
-                for (key in keys) {
-                    if (key != "spend") readNonZero(data, key)?.let { return kotlin.math.abs(it) }
-                }
-            }
-            return 0
-        }
-
-        private fun isConsumption(record: JSONObject, data: JSONObject?): Boolean {
-            val type = record.optInt("type", data?.optInt("type", Int.MIN_VALUE) ?: Int.MIN_VALUE)
-            return type == 107
-        }
-
-        private fun readNonZero(json: JSONObject?, key: String): Int? {
-            if (json == null || !json.has(key) || json.isNull(key)) return null
-            return json.optInt(key, 0).takeIf { it != 0 }
-        }
-
-        private fun normalizeEpochMillis(value: Long): Long = when {
-            value <= 0L -> 0L
-            value < 10_000_000_000L -> value * 1000L
-            else -> value
-        }
-
-        private fun moneyText(score: Int): String = "¥${String.format(Locale.CHINA, "%.2f", score / 1000.0)}"
     }
 }

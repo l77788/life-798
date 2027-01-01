@@ -1,5 +1,8 @@
 package com.water.widget
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 data class TaskMissionKey(val platform: TaskPlatform, val refId: String)
 
 data class TaskPassExecutionSummary(
@@ -17,6 +20,10 @@ data class TaskFollowUpDecision(
     val stopReason: TaskPassStopReason?
 )
 
+/**
+ * 多轮任务复查与阻塞键规划。核心逻辑已迁移到 Rust
+ * （`rust/water-core/src/task_pass.rs`），本类保留数据类与 JNI/JSON 适配。
+ */
 object TaskAccountPassPlanner {
     const val MAX_PASSES = 4
 
@@ -24,9 +31,21 @@ object TaskAccountPassPlanner {
         missions: List<PlannedMission>,
         mainCounts: Map<String, Int>,
         appCounts: Map<String, Int>
-    ): Map<TaskMissionKey, Int> = missions.associate { mission ->
-        val counts = if (mission.platform == TaskPlatform.MAIN) mainCounts else appCounts
-        TaskMissionKey(mission.platform, mission.refId) to (counts[mission.refId] ?: 0)
+    ): Map<TaskMissionKey, Int> {
+        val arr = JSONArray(
+            RustCore.taskPassCountByKey(
+                missionsJson(missions),
+                countsJson(mainCounts),
+                countsJson(appCounts)
+            )
+        )
+        val out = LinkedHashMap<TaskMissionKey, Int>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out[TaskMissionKey(TaskPlatform.valueOf(obj.getString("platform")), obj.getString("refId"))] =
+                obj.getInt("count")
+        }
+        return out
     }
 
     fun buildRunnableWork(
@@ -36,15 +55,14 @@ object TaskAccountPassPlanner {
         blockedKeys: Set<TaskMissionKey> = emptySet(),
         maxItems: Int = 30
     ): List<MissionWorkItem> {
-        val work = mutableListOf<MissionWorkItem>()
-        // buildWork 只按 refId 查次数，逐项委托以隔离不同平台的同名任务。
-        for (mission in missions) {
-            if (work.size >= maxItems) break
-            if (TaskMissionKey(mission.platform, mission.refId) in blockedKeys) continue
-            val counts = if (mission.platform == TaskPlatform.MAIN) mainCounts else appCounts
-            work += TaskMissionPlanner.buildWork(listOf(mission), counts, maxItems - work.size)
-        }
-        return work
+        val raw = RustCore.taskPassBuildRunnableWork(
+            missionsJson(missions),
+            countsJson(mainCounts),
+            countsJson(appCounts),
+            keysJson(blockedKeys),
+            maxItems
+        )
+        return parseWork(JSONArray(raw))
     }
 
     fun decideNextPass(
@@ -58,23 +76,88 @@ object TaskAccountPassPlanner {
         maxPasses: Int = MAX_PASSES,
         maxItemsPerPass: Int = 30
     ): TaskFollowUpDecision {
-        val afterCounts = countByKey(afterMissions, afterMainCounts, afterAppCounts)
-        val stalledKeys = summary.attemptedKeys.filter { key ->
-            (afterCounts[key] ?: 0) <= (beforeCounts[key] ?: 0)
+        val beforeArr = JSONArray()
+        for ((key, count) in beforeCounts) {
+            beforeArr.put(keyJson(key).put("count", count))
         }
-        val updatedBlocked = existingBlockedKeys + summary.permanentlyFailedKeys + stalledKeys
-        val unfinishedCount = buildRunnableWork(
-            afterMissions, afterMainCounts, afterAppCounts, maxItems = Int.MAX_VALUE
-        ).size
-        fun stop(reason: TaskPassStopReason) =
-            TaskFollowUpDecision(false, emptyList(), updatedBlocked, unfinishedCount, reason)
-
-        if (unfinishedCount == 0) return stop(TaskPassStopReason.ALL_COMPLETED)
-        val nextWork = buildRunnableWork(
-            afterMissions, afterMainCounts, afterAppCounts, updatedBlocked, maxItemsPerPass
+        val input = JSONObject()
+            .put("completedPass", completedPass)
+            .put("beforeCounts", beforeArr)
+            .put("afterMissions", JSONArray(missionsJson(afterMissions)))
+            .put("afterMainCounts", JSONObject(countsJson(afterMainCounts)))
+            .put("afterAppCounts", JSONObject(countsJson(afterAppCounts)))
+            .put("attemptedKeys", JSONArray(keysJson(summary.attemptedKeys)))
+            .put("permanentlyFailedKeys", JSONArray(keysJson(summary.permanentlyFailedKeys)))
+            .put("existingBlockedKeys", JSONArray(keysJson(existingBlockedKeys)))
+            .put("maxPasses", maxPasses)
+            .put("maxItemsPerPass", maxItemsPerPass)
+        val obj = JSONObject(RustCore.taskPassDecideNextPass(input.toString()))
+        val stopReason = if (obj.isNull("stopReason")) {
+            null
+        } else {
+            TaskPassStopReason.valueOf(obj.getString("stopReason"))
+        }
+        return TaskFollowUpDecision(
+            shouldContinue = obj.getBoolean("shouldContinue"),
+            nextWork = parseWork(obj.optJSONArray("nextWork") ?: JSONArray()),
+            blockedKeys = parseKeys(obj.optJSONArray("blockedKeys") ?: JSONArray()),
+            unfinishedCount = obj.getInt("unfinishedCount"),
+            stopReason = stopReason
         )
-        if (nextWork.isEmpty()) return stop(TaskPassStopReason.STALLED_OR_BLOCKED)
-        if (completedPass >= maxPasses) return stop(TaskPassStopReason.MAX_PASSES_REACHED)
-        return TaskFollowUpDecision(true, nextWork, updatedBlocked, unfinishedCount, null)
+    }
+
+    private fun missionsJson(missions: List<PlannedMission>): String {
+        val arr = JSONArray()
+        for (mission in missions) {
+            arr.put(
+                JSONObject()
+                    .put("refId", mission.refId)
+                    .put("name", mission.name)
+                    .put("score", mission.score)
+                    .put("limit", mission.limit)
+                    .put("platform", mission.platform.name)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun countsJson(counts: Map<String, Int>): String {
+        val obj = JSONObject()
+        for ((key, value) in counts) obj.put(key, value)
+        return obj.toString()
+    }
+
+    private fun keyJson(key: TaskMissionKey): JSONObject =
+        JSONObject().put("platform", key.platform.name).put("refId", key.refId)
+
+    private fun keysJson(keys: Collection<TaskMissionKey>): String {
+        val arr = JSONArray()
+        for (key in keys) arr.put(keyJson(key))
+        return arr.toString()
+    }
+
+    private fun parseKeys(arr: JSONArray): Set<TaskMissionKey> {
+        val out = LinkedHashSet<TaskMissionKey>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out += TaskMissionKey(TaskPlatform.valueOf(obj.getString("platform")), obj.getString("refId"))
+        }
+        return out
+    }
+
+    private fun parseWork(arr: JSONArray): List<MissionWorkItem> {
+        val out = ArrayList<MissionWorkItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out += MissionWorkItem(
+                refId = obj.getString("refId"),
+                name = obj.getString("name"),
+                score = obj.getInt("score"),
+                round = obj.getInt("round"),
+                total = obj.getInt("total"),
+                platform = TaskPlatform.valueOf(obj.getString("platform"))
+            )
+        }
+        return out
     }
 }

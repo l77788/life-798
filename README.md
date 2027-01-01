@@ -37,6 +37,32 @@
 
 项目采用 Gradle Kotlin DSL、Gradle 9.5、JDK 21、Kotlin 2.4 和 Jetpack Compose。源码通过 Gradle `sourceSets` 直接使用仓库根目录的 `src/main` 和 `src/test`。
 
+### Rust 核心（渐进式重构）
+
+项目正在按「Rust 核心 + Kotlin/Compose 界面」渐进重构，分支为 `rust-refactor`：
+
+- Rust workspace：`rust/Cargo.toml`，核心 crate 为 `rust/water-core`（`cdylib` + `rlib`）。
+- JNI 桥：`src/main/kotlin/com/water/widget/RustCore.kt`，对应 Rust 侧 `rust/water-core/src/jni_bridge.rs`。
+- 已迁移：3.1.11 协议签名（`oct.rs`/`protocol.rs`）、旧版 MD5 签名（`signer.rs`）、任务合并/过滤/拆轮规划（`mission.rs`）、每日签到与连签奖励规划（`daily_sign_in.rs`）、设备详情/位置解析与错误文案（`device_detail.rs`）、任务请求体与失败分类（`task_protocol.rs`）、多轮任务复查与阻塞键规划（`task_pass.rs`）、账户并发通道划分（`account_planner.rs`）、账单/积分流水饮水消费识别与结算解析（`water_consumption.rs`）、扫码/URL 设备编号解析（`device_id.rs`）、Token 有效性分类（`token_validity.rs`）、手动导入登录信息的平台判定与合并决策（`token_import.rs`）、任务限流调度计算（`rate_limiter.rs`）、应用版本解析/排序、Release 选择与自动检查策略（`app_updates.rs`）、诊断日志脱敏、摘要渲染与登录令牌展示遮罩（`auth_redactor.rs`，详细模式 tagger 通过 JNI 回调 Kotlin）、设备状态分类与局部响应解析（`device_status.rs`）、任务通知栏摘要文案（`task_notification.rs`）、任务运行日志格式化/聚合/账号分组（`task_log.rs`）、任务批次纯状态归约（`task_run.rs`）、饮水量估算格式化（`water_estimate.rs`，与 Java `String.format` 一致的 HALF_UP 舍入）、小部件 HSV 配色与透明度（`widget_palette.rs`，匹配 Kotlin Float 运算）、钱包/充值产品/支付宝回执/积分兑换响应解析与钱包页账号指纹/账号显示名/金额格式化（`wallet.rs`）、本地用水账本去重/撤销/差额补记与日汇总（`usage_ledger.rs`，本地时区日期键通过 JNI 回调 Kotlin `UsageHistoryStore.dayKeyFor`）、任务批次独占租约协调（`task_lease.rs`，账户标识/冲突检测/原子占用/所有者释放，定时释放调度留在 Kotlin）、任务页面状态推导（`task_ui.rs`，可运行账号数/启动条件/摘要/失败标记/账号显示名）、登录页提示与按钮可用状态（`login_ui.rs`）、积分看板状态与流水解析/方向判定/标题清理（`score_ui.rs`，时间文本由 Kotlin 原 `SimpleDateFormat` 预格式化传入）、服务端「使用积分」偏好读写评估/决策/对账（`use_score.rs`）、`IlifeApi` 纯请求/结果辅助（`ilife_request.rs`：充值订单与 useScore 请求体、幂等重试判定、时钟偏移合理性校验、设备启停与收藏结果码映射及错误文案）、接水消费记录列表过滤/去重/排序与支付明细拆分（`water_bill_log.rs`）、诊断日志文件轮转与头部裁剪（`diag_rotation.rs`，文件路径通过 JNI 传入）、账户数据模型设备迁移/记住/选择/别名/移除/显示名/序列化/token 元数据更新（`account.rs`，Java 保留公开字段并作为 JSON 快照适配层）、小部件动作名与任务/积分/用量摘要文案（`widget_text.rs`，RemoteViews 布局与取数仍在 Kotlin）、水务轮询间隔/积分起始时间/启动结果判定与失败详情文案（`water_service.rs`，定时器与前台服务编排留在 Java）、诊断日志重复折叠状态机（`diag_repeat.rs`，60 秒滑动窗口、重复计数补行与重置）、任务今日已完成数统计（`task_done.rs`，按本地零点和 adId 分组计数，零点毫秒由 Kotlin `Calendar` 传入）、主页摘要与账号列表状态推导（`dashboard_ui.rs`，账号/登录文案、钱包积分金额、设备列表、今日/本月/本年用水汇总与账号设备摘要；本地零点由 Kotlin 预计算，本地日期键通过 JNI 回调 `UsageHistoryStore.dayKeyFor`）、定时自动任务补跑计划/分钟钳制/网络恢复宽限判定（`auto_tasks.rs`，`java.time` 的时区/DST 下次运行时间仍留 Kotlin）、接水会话停止权限与陈旧回调预留号守卫（`water_control.rs`，StateFlow 容器仍留 Kotlin）。Kotlin/Java 侧对应类只保留数据类、展示属性、线程安全状态容器与 JSON/JNI 适配。
+- Gradle 集成：`cargoBuildHost` 构建 host 动态库供 `testDebugUnitTest` 通过 JNI 调用；`cargoBuildAndroid` 交叉编译 `arm64-v8a` 的 `libwater_core.so` 并在打包时自动打入 APK。`rust/target/` 已忽略。
+
+本地构建 Rust 核心需要：
+
+1. Rust stable 工具链，并安装 Android 目标：`rustup target add aarch64-linux-android`
+2. Android NDK `28.2.13676358`（`sdkmanager "ndk;28.2.13676358"`），并设置 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT`
+3. `cargo` 位于 `PATH` 中（或通过 `CARGO` 指定）
+
+```bash
+# Rust 核心单测
+cargo test --manifest-path rust/Cargo.toml
+
+# 可选：单独构建 host / Android 原生库
+cargo build --release --manifest-path rust/Cargo.toml
+cargo build --release --manifest-path rust/Cargo.toml --target aarch64-linux-android -p water-core
+```
+
+> `cargo test` 在 Windows 上需要可写的 `TMP/TEMP`；Gradle 测试会自动构建 host DLL 并传入 `water.core.lib`。
+
 ### 配置参数
 
 项目中的 API 地址、签名盐值等信息通过 `secrets.properties` 注入，**不会提交到版本控制**。构建前需手动创建：
@@ -58,7 +84,7 @@ GitHub Actions 也需配置同名的 secret；缺少任何发布配置时工作�
 
 Tag 必须等于 `v` 加 `app/build.gradle.kts` 中的 `versionName`，个人版为 `v5.6.2-personal.1`。
 带 `-personal.1` 后缀的版本视为预发布；应用内的更新检查读取 `l77788/life-798` 的 Release，忽略草稿及没有就绪 APK 的 release，预发布默认不提示。
-个人版不依赖 GitHub Actions 构建，使用本地 JDK 21、Gradle 9.5、Android SDK（platform 37.0、build-tools 36.0.0）和自有签名密钥构建即可。
+GitHub Actions 也会安装 Rust 与 NDK 并运行 `cargo test`、Gradle 单测、lint 和签名构建；本地构建使用 JDK 21、Gradle 9.5、Android SDK（platform 37.0、build-tools 36.0.0）、NDK 28.2 和自有签名密钥。
 
 自动任务默认关闭。在“我的 → 任务与更新”启用并允许精确闹钟后生效；重启只重排闹钟，不直接执行任务。
 是否能准时运行仍受系统后台策略影响，可选择解除电池优化。任务不会自动启动饮水设备。

@@ -67,8 +67,6 @@ import com.water.widget.ui.PullRefreshOffsetContent
 import com.water.widget.ui.WaterPullRefresh
 import com.water.widget.ui.WaterShapeTokens
 import com.water.widget.ui.WaterTheme
-import java.util.Locale
-import java.security.MessageDigest
 
 class WalletActivity : ComponentActivity() {
     private var state by mutableStateOf(WalletUiState())
@@ -539,15 +537,10 @@ internal data class WalletUiState(
 
 /** 账号指纹：手机号 + 设备 token 的摘要，用于判断「当前页面加载的账号是否还是同一个」。 */
 private fun walletAccountKey(account: Account?): String {
-    val tokenHash = MessageDigest.getInstance("SHA-256")
-        .digest(account?.appToken.orEmpty().toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
-    return "${account?.phone.orEmpty()}\u0000$tokenHash"
+    return RustCore.walletAccountKey(account?.phone.orEmpty(), account?.appToken.orEmpty())
 }
 
-private fun Account.displayName(): String = name?.takeIf { it.isNotBlank() }
-    ?: phone?.takeIf { it.isNotBlank() }
-    ?: "当前账户"
+private fun Account.displayName(): String = RustCore.walletAccountDisplayName(name, phone)
 
 @Composable
 internal fun WalletScreen(
@@ -998,4 +991,4 @@ private fun MessageCard(message: String, error: Boolean) {
     }
 }
 
-private fun Double.money(): String = String.format(Locale.CHINA, "%.2f", this)
+private fun Double.money(): String = RustCore.walletMoneyText(this)

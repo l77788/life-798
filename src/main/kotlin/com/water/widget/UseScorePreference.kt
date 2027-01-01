@@ -58,10 +58,13 @@ object UseScorePreference {
      */
     fun reconcile(context: Context, accountKey: String, serverValue: Int?): Status {
         val current = read(context, accountKey)
-        if (accountKey.isBlank() || (serverValue != 0 && serverValue != 1)) return current
-        val serverEnabled = serverValue == 1
-        val synced = Status(enabled = serverEnabled, confirmed = true)
-        if (synced != current) {
+        val out = org.json.JSONObject(
+            RustCore.useScoreReconcile(
+                current.enabled, current.confirmed, accountKey.isBlank(), serverValue
+            )
+        )
+        val synced = Status(enabled = out.getBoolean("enabled"), confirmed = out.getBoolean("confirmed"))
+        if (out.getBoolean("changed")) {
             markEnabled(context, accountKey, synced.enabled, synced.confirmed)
         }
         return synced
@@ -75,29 +78,14 @@ object UseScoreSync {
     enum class Outcome { ALREADY_ON, ENABLED, FAILED }
 
     fun evaluateWrite(json: org.json.JSONObject?): Boolean =
-        json != null && json.optInt("code", -999) == 0
+        json != null && RustCore.useScoreEvaluateWrite(json.toString())
 
-    fun evaluateRead(json: org.json.JSONObject?): Int? {
-        if (json == null || json.optInt("code", -999) != 0) return null
-        val account = json.optJSONObject("data")?.optJSONObject("account") ?: return null
-        // 字段缺省按官方规则视为关闭；存在但类型非法时保持“未知”。
-        if (!account.has("useScore") || account.isNull("useScore")) return 0
-        val raw = account.opt("useScore") ?: return 0
-        val value = when (raw) {
-            is Number -> raw.toInt()
-            is String -> raw.toIntOrNull() ?: return null
-            else -> return null
-        }
-        return when (value) {
-            1 -> 1
-            0 -> 0
-            else -> null
-        }
-    }
+    fun evaluateRead(json: org.json.JSONObject?): Int? =
+        if (json == null) null else RustCore.useScoreEvaluateRead(json.toString())
 
     fun decide(serverBefore: Int?, desired: Boolean): Boolean =
-        serverBefore != null && serverBefore == if (desired) 1 else 0
+        RustCore.useScoreDecide(serverBefore, desired)
 
     fun outcome(writeOk: Boolean, serverAfter: Int?, desired: Boolean): Outcome =
-        if (writeOk && serverAfter == if (desired) 1 else 0) Outcome.ENABLED else Outcome.FAILED
+        Outcome.valueOf(RustCore.useScoreOutcome(writeOk, serverAfter, desired))
 }

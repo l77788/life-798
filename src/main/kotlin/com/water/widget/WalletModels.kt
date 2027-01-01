@@ -18,18 +18,21 @@ data class RechargeProduct(
     val description: String
 ) {
     val hasDiscount: Boolean
-        get() = originalPrice != null && originalPrice > price
+        get() = RustCore.walletHasDiscount(price, originalPrice)
 
     val displayName: String
-        get() = name.normalizedRechargeText()
+        get() = RustCore.walletNormalizeRechargeText(name)
 
     val displayDescription: String?
-        get() = description.takeIf {
-            it.isNotBlank() && it.rechargeMeaningKey() != name.rechargeMeaningKey()
-        }
+        get() = RustCore.walletDisplayDescription(name, description)
 
     val displayKey: List<Any?>
-        get() = listOf(displayName, price, originalPrice, displayDescription?.normalizedRechargeText())
+        get() = listOf(
+            displayName,
+            price,
+            originalPrice,
+            displayDescription?.let { RustCore.walletNormalizeRechargeText(it) }
+        )
 }
 
 enum class AlipayResultKind {
@@ -44,190 +47,90 @@ data class AlipayResult(
     val message: String
 )
 
+/**
+ * 钱包/充值响应解析。解析、去重与文案规范化已迁移到 Rust
+ * （`rust/water-core/src/wallet.rs`），本类只负责数据类映射与 JNI 调用。
+ */
 object WalletResponseParser {
     fun dashboardBalance(response: JSONObject, endpointId: String?): Double? {
-        val wallets = parseWallets(response)
-        if (wallets.isEmpty()) return 0.0
-        return (wallets.singleOrNull { it.endpointId == endpointId }
-            ?: wallets.singleOrNull())?.balance
+        val raw = RustCore.walletDashboardBalance(response.toString(), endpointId.orEmpty())
+        return if (raw == "null") null else raw.toDouble()
     }
 
     fun parseWallets(response: JSONObject): List<RechargeWallet> {
-        val data = successData(response) as? JSONObject
-            ?: throw IllegalArgumentException("钱包响应缺少 data")
-        val entries = buildList {
-            data.optJSONObject("aw")?.let(::add)
-            val endpoints = data.optJSONArray("eps")
-            if (endpoints != null) {
-                for (index in 0 until endpoints.length()) {
-                    add(endpoints.requiredObject(index, "钱包列表格式错误"))
-                }
-            }
+        val arr = JSONArray(RustCore.walletParseWallets(response.toString()))
+        val out = ArrayList<RechargeWallet>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out += RechargeWallet(
+                endpointId = obj.getString("endpointId"),
+                name = obj.getString("name"),
+                ownerId = obj.getString("ownerId"),
+                balance = obj.getDouble("balance")
+            )
         }
-        return entries.map(::parseWallet).distinctBy { it.endpointId to it.ownerId }
+        return out
     }
 
     fun parseProducts(response: JSONObject): List<RechargeProduct> {
-        val data = successData(response)
-        if (data == null || data == JSONObject.NULL) return emptyList()
-        val products = data as? JSONArray
-            ?: throw IllegalArgumentException("充值产品响应格式错误")
-        return buildList {
-            for (index in 0 until products.length()) {
-                val product = products.requiredObject(index, "充值产品格式错误")
-                add(
-                    RechargeProduct(
-                        id = product.requiredString("id", "充值产品缺少 id"),
-                        name = product.requiredString("name", "充值产品缺少名称"),
-                        price = product.requiredNumber("curPrice", "充值产品缺少价格"),
-                        originalPrice = product.optionalNumber("ogiPrice"),
-                        description = product.optString("desc", "")
-                    )
-                )
-            }
-        }.distinctBy(RechargeProduct::displayKey)
+        val arr = JSONArray(RustCore.walletParseProducts(response.toString()))
+        val out = ArrayList<RechargeProduct>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            out += RechargeProduct(
+                id = obj.getString("id"),
+                name = obj.getString("name"),
+                price = obj.getDouble("price"),
+                originalPrice = if (obj.isNull("originalPrice")) null else obj.getDouble("originalPrice"),
+                description = obj.optString("description", "")
+            )
+        }
+        return out
     }
 
     fun parseOrderId(response: JSONObject): String =
-        successDataString(response, "创建订单响应缺少订单号")
+        RustCore.walletParseOrderId(response.toString())
 
     fun parsePaymentString(response: JSONObject): String =
-        successDataString(response, "支付响应缺少支付参数")
+        RustCore.walletParsePaymentString(response.toString())
 
     /**
      * 从账单详情里读充值订单状态。
      * 1/2/5 = 未确认，3 = 已付款，4 = 付款失败，9 = 已取消。
      */
-    fun rechargeStatus(response: JSONObject, orderId: String): Int {
-        val bill = (successData(response) as? JSONObject)?.optJSONObject("bill")
-            ?: throw IllegalArgumentException("充值订单暂不可用，请稍后查询")
-        require(bill.optString("id") == orderId) { "充值订单不匹配，请重新查询" }
-        val status = bill.optInt("status", -1)
-        require(status in listOf(1, 2, 3, 4, 5, 9)) { "充值订单状态暂不可用，请稍后查询" }
-        return status
-    }
-
-    private fun parseWallet(wallet: JSONObject): RechargeWallet {
-        val endpoint = wallet.optJSONObject("ep")
-            ?: throw IllegalArgumentException("钱包缺少端点信息")
-        val owner = wallet.optJSONObject("owner")
-            ?: throw IllegalArgumentException("钱包缺少用户信息")
-        val balance = wallet.optionalNumber("total")
-            ?: wallet.optionalNumber("olCash")
-            ?: (wallet.optionalNumber("balance") ?: 0.0)
-        return RechargeWallet(
-            endpointId = endpoint.requiredString("id", "钱包缺少端点 ID"),
-            name = endpoint.requiredString("name", "钱包缺少名称"),
-            ownerId = owner.requiredString("id", "钱包缺少用户 ID"),
-            balance = balance
-        )
-    }
-
-    private fun successDataString(response: JSONObject, missingMessage: String): String {
-        val data = successData(response) as? String
-            ?: throw IllegalArgumentException(missingMessage)
-        if (data.isBlank()) throw IllegalArgumentException(missingMessage)
-        return data
-    }
-
-    private fun successData(response: JSONObject): Any? {
-        val code = (response.opt("code") as? Number)?.toInt()
-            ?: throw IllegalArgumentException("接口响应缺少 code")
-        if (code != 0) {
-            throw IllegalArgumentException(response.optString("msg", "请求失败（code=$code）"))
-        }
-        return response.opt("data")
-    }
-
-    private fun JSONArray.requiredObject(index: Int, message: String): JSONObject =
-        opt(index) as? JSONObject ?: throw IllegalArgumentException(message)
-
-    private fun JSONObject.requiredString(key: String, message: String): String {
-        val value = opt(key)?.toString().orEmpty()
-        if (value.isBlank()) throw IllegalArgumentException(message)
-        return value
-    }
-
-    private fun JSONObject.requiredNumber(key: String, message: String): Double =
-        optionalNumber(key) ?: throw IllegalArgumentException(message)
-
-    private fun JSONObject.optionalNumber(key: String): Double? {
-        val value = opt(key)
-        if (value == null || value == JSONObject.NULL) return null
-        return (value as? Number)?.toDouble()
-            ?: throw IllegalArgumentException("$key 不是数值")
-    }
+    fun rechargeStatus(response: JSONObject, orderId: String): Int =
+        RustCore.walletRechargeStatus(response.toString(), orderId)
 }
-
-private val WHOLE_NUMBER_DECIMAL = Regex("(\\d+)\\.0+(?=\\D|$)")
-
-private fun String.normalizedRechargeText(): String =
-    trim()
-        .filterNot { it.isWhitespace() }
-        .replace(WHOLE_NUMBER_DECIMAL) { it.groupValues[1] }
-
-private fun String.rechargeMeaningKey(): String =
-    normalizedRechargeText()
-        .removePrefix("充值")
-        .removeSuffix("充值卡")
-        .removeSuffix("元")
 
 object AlipayResultParser {
     fun parse(result: Map<String, String>): AlipayResult {
-        val status = result["resultStatus"].orEmpty()
-        val memo = result["memo"].orEmpty()
-        return when (status) {
-            "9000" -> AlipayResult(AlipayResultKind.SUCCESS, "充值成功")
-            "8000", "6004" -> AlipayResult(
-                AlipayResultKind.PROCESSING,
-                "支付结果确认中，请稍后刷新余额"
-            )
-            "6001" -> AlipayResult(AlipayResultKind.CANCELLED, "已取消支付")
-            else -> AlipayResult(
-                AlipayResultKind.FAILED,
-                if (memo.isBlank()) "支付失败" else "支付失败：$memo"
-            )
-        }
+        val obj = JSONObject()
+        for ((key, value) in result) obj.put(key, value)
+        val out = JSONObject(RustCore.walletParseAlipayResult(obj.toString()))
+        return AlipayResult(
+            kind = AlipayResultKind.valueOf(out.getString("kind")),
+            message = out.getString("message")
+        )
     }
 }
 
 object ScoreExchangeParser {
     val amounts = listOf(100, 1000)
 
-    fun requestBody(endpointId: String, score: Int): JSONObject {
-        require(endpointId.isNotBlank())
-        require(score > 0 && score % 100 == 0)
-        return JSONObject()
-            .put("ep", JSONObject().put("id", endpointId))
-            .put("score", score)
-            .put("type", 1)
-    }
+    fun requestBody(endpointId: String, score: Int): JSONObject =
+        JSONObject(RustCore.scoreExchangeRequestBody(endpointId, score))
 
     fun totalScore(unitScore: Int, quantity: Int, available: Int): Int? {
-        if (unitScore !in amounts || quantity <= 0 || quantity > available / unitScore) return null
-        return unitScore * quantity
+        val raw = RustCore.scoreExchangeTotalScore(unitScore, quantity, available)
+        return if (raw == "null") null else raw.toInt()
     }
 
-    fun availableScore(response: JSONObject): Int {
-        val value = data(response).opt("score")
-        return value?.toString()?.toIntOrNull()?.takeIf { it >= 0 }
-            ?: throw IllegalArgumentException("可用积分格式错误")
-    }
+    fun availableScore(response: JSONObject): Int =
+        RustCore.scoreExchangeAvailableScore(response.toString())
 
     fun billId(response: JSONObject): String =
-        data(response).optString("sn", "").takeIf { it.isNotBlank() && it != "null" }
-            ?: throw IllegalArgumentException("兑换响应缺少账单号")
+        RustCore.scoreExchangeBillId(response.toString())
 
-    fun isCompleted(response: JSONObject, expectedBillId: String): Boolean {
-        val bill = data(response).optJSONObject("bill")
-            ?: throw IllegalArgumentException("兑换账单缺失")
-        require(bill.optString("id") == expectedBillId) { "兑换账单不匹配" }
-        return bill.optInt("status", -1) == 3
-    }
-
-    private fun data(response: JSONObject): JSONObject {
-        require(response.optInt("code", -1) == 0) { "接口未返回成功结果" }
-        return response.optJSONObject("data")
-            ?: throw IllegalArgumentException("接口响应缺少 data")
-    }
+    fun isCompleted(response: JSONObject, expectedBillId: String): Boolean =
+        RustCore.scoreExchangeIsCompleted(response.toString(), expectedBillId)
 }

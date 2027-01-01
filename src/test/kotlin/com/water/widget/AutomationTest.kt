@@ -2,6 +2,7 @@ package com.water.widget
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
 import java.time.ZonedDateTime
 
 class AutomationTest {
@@ -29,5 +30,27 @@ class AutomationTest {
         } finally {
             WaterControl.clear(2)
         }
+    }
+
+    @Test fun catchUpPlanAndNetworkRecoveryGraceStayInSyncWithRustCore() {
+        val disabled = JSONObject(RustCore.autoTasksCatchUpPlan(false, 0))
+        assertEquals("disabled", disabled.getString("action"))
+
+        val expectedDelays = longArrayOf(900_000L, 1_800_000L, 3_600_000L, 7_200_000L, 14_400_000L)
+        for (attempt in expectedDelays.indices) {
+            val plan = JSONObject(RustCore.autoTasksCatchUpPlan(true, attempt))
+            assertEquals("schedule", plan.getString("action"))
+            assertEquals(expectedDelays[attempt], plan.getLong("delayMs"))
+            assertEquals(attempt + 1, plan.getInt("nextAttempt"))
+            assertEquals(5, plan.getInt("attemptCount"))
+        }
+        val exhausted = JSONObject(RustCore.autoTasksCatchUpPlan(true, 5))
+        assertEquals("exhausted", exhausted.getString("action"))
+        assertEquals(5, exhausted.getInt("attemptCount"))
+
+        assertFalse(RustCore.autoTasksNetworkRecoveryAllowed(89_999L))
+        assertTrue(RustCore.autoTasksNetworkRecoveryAllowed(90_000L))
+        assertEquals(0, RustCore.autoTasksClampMinute(-1))
+        assertEquals(1439, RustCore.autoTasksClampMinute(2000))
     }
 }

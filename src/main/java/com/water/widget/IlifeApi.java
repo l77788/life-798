@@ -376,15 +376,9 @@ public class IlifeApi {
 
     static JSONObject rechargeOrderBody(String endpointId, String ownerId, String productId) {
         try {
-            return new JSONObject()
-                    .put("cata", 1)
-                    .put("contact", new JSONObject().put("id", ownerId))
-                    .put("ep", new JSONObject().put("id", endpointId))
-                    .put("note", "钱包充值")
-                    .put("owner", new JSONObject().put("id", ownerId))
-                    .put("prds", new org.json.JSONArray().put(
-                            new JSONObject().put("id", productId).put("count", 1)
-                    ));
+            return new JSONObject(
+                    RustCore.INSTANCE.ilifeRechargeOrderBody(endpointId, ownerId, productId)
+            );
         } catch (JSONException e) {
             throw new IllegalStateException("无法创建充值订单请求", e);
         }
@@ -502,9 +496,8 @@ public class IlifeApi {
                 return;
             }
             try {
-                JSONObject body = new JSONObject();
-                body.put("useScore", enabled ? 1 : 0);
-                String response = httpRawApp("POST", GATEWAY + "/acc/upt", body.toString(),
+                String body = RustCore.INSTANCE.ilifeSetUseScoreBody(enabled);
+                String response = httpRawApp("POST", GATEWAY + "/acc/upt", body,
                         appToken, "1,1", OfficialProtocol.APP);
                 cb.onResult(new JSONObject(response), null);
             } catch (Exception e) {
@@ -564,28 +557,13 @@ public class IlifeApi {
     }
 
     private static void deliverDevStartResult(JSONObject json, TextCallback cb) {
-        int code = json.optInt("code", -999);
-        String msg = json.optString("msg", "");
-        if (code == 0) {
-            cb.onResult("成功 ✓", null);
-        } else if (code == -99) {
-            cb.onResult(null, "TOKEN_EXPIRED");
-        } else if (code == -21) {
-            cb.onResult(null, DEVICE_LOGIN_REJECTED_MESSAGE);
-        } else if (code == -88) {
-            cb.onResult(null, "未签约代扣协议，请在服务端完成签约后再使用");
-        } else if (code == -87) {
-            cb.onResult(null, "签约已过期，请重新签约");
-        } else if (code == -52) {
-            cb.onResult(null, "账户欠费，请充值后使用");
-        } else if (code == -20) {
-            cb.onResult(null, "未绑定一卡通账号，请先完成账户绑定");
-        } else if (code == -19) {
-            cb.onResult(null, "设备准备中，请稍后");
-        } else if (code == -82) {
-            cb.onResult(null, "需要支付");
-        } else {
-            cb.onResult(null, msg.isEmpty() ? "code=" + code : msg);
+        try {
+            JSONObject out = new JSONObject(RustCore.INSTANCE.ilifeDeviceStartResult(json.toString()));
+            String text = out.isNull("text") ? null : out.getString("text");
+            String error = out.isNull("error") ? null : out.getString("error");
+            cb.onResult(text, error);
+        } catch (JSONException e) {
+            cb.onResult(null, e.getMessage());
         }
     }
 
@@ -612,11 +590,11 @@ public class IlifeApi {
             }
             try {
                 JSONObject json = executeDeviceCommand(appToken, uid, did, false);
-                if (json.optInt("code", -999) == 0) {
-                    cb.onResult("设备已停止", null);
-                } else {
-                    cb.onResult(null, TaskProtocol.INSTANCE.failure(json, null, appToken));
-                }
+                JSONObject out = new JSONObject(
+                        RustCore.INSTANCE.ilifeDeviceStopResult(json.toString(), appToken));
+                String text = out.isNull("text") ? null : out.getString("text");
+                String error = out.isNull("error") ? null : out.getString("error");
+                cb.onResult(text, error);
             } catch (Exception e) {
                 cb.onResult(null, e.getMessage());
             }
@@ -744,15 +722,11 @@ public class IlifeApi {
                 JSONObject json = new JSONObject(
                         httpRawApp("GET", url, null, acc.appToken, "1,1", OfficialProtocol.APP)
                 );
-                int code = json.optInt("code", -999);
-                if (code == 0) {
-                    cb.onResult(remove ? "已移除" : "已同步收藏", null);
-                } else if (code == -99) {
-                    cb.onResult(null, "TOKEN_EXPIRED");
-                } else {
-                    String msg = json.optString("msg", "");
-                    cb.onResult(null, msg.isEmpty() ? "code=" + code : msg);
-                }
+                JSONObject out = new JSONObject(
+                        RustCore.INSTANCE.ilifeFavoriteResult(json.toString(), remove));
+                cb.onResult(
+                        out.isNull("text") ? null : out.getString("text"),
+                        out.isNull("error") ? null : out.getString("error"));
             } catch (Exception e) {
                 cb.onResult(null, e.getMessage());
             }
@@ -854,8 +828,7 @@ public class IlifeApi {
 
     /** 只重试幂等 GET；/dev/ 是设备控制（GET 但有副作用），绝不重试。 */
     private static boolean isRetryable(String method, String url) {
-        if (!"GET".equalsIgnoreCase(method)) return false;
-        return url == null || !url.contains("/dev/");
+        return RustCore.INSTANCE.ilifeIsRetryable(method, url);
     }
 
     /** 只重试连接层失败；HTTP 4xx/5xx 是服务端明确应答，不重试。 */
@@ -954,9 +927,8 @@ public class IlifeApi {
 
     private static void updateAppClockOffset(long serverDateMillis) {
         if (serverDateMillis <= 0L) return;
-        long offset = serverDateMillis - System.currentTimeMillis();
-        // Reject implausible intermediaries' dates instead of poisoning every subsequent signature.
-        if (Math.abs(offset) <= 24 * 60 * 60_000L) appClockOffsetMillis = offset;
+        Long offset = RustCore.INSTANCE.ilifeClockOffset(serverDateMillis, System.currentTimeMillis());
+        if (offset != null) appClockOffsetMillis = offset;
     }
 
     private static String enc(String s) {

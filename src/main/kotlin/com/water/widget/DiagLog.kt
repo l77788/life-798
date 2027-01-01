@@ -40,22 +40,9 @@ class RotatingLog(
 
     @Synchronized
     fun append(bytes: ByteArray) {
-        if (size + bytes.size > maxBytes) rotate()
-        try {
-            dir.mkdirs()
-            file(0).appendBytes(bytes)
-            size += bytes.size
-        } catch (_: Throwable) {
-        }
-    }
-
-    private fun rotate() {
-        try {
-            file(count - 1).delete()
-            for (i in count - 2 downTo 0) file(i).renameTo(file(i + 1))
-        } catch (_: Throwable) {
-        }
-        size = 0
+        size = RustCore.rotatingLogAppend(
+            dir.absolutePath, prefix, maxBytes, count, size, bytes
+        )
     }
 
     @Synchronized
@@ -83,26 +70,9 @@ class TruncatingLog(
 
     @Synchronized
     fun append(bytes: ByteArray) {
-        if (size + bytes.size > maxBytes) size = trim()
-        try {
-            file.parentFile?.mkdirs()
-            file.appendBytes(bytes)
-            size += bytes.size
-        } catch (_: Throwable) {
-        }
-    }
-
-    private fun trim(): Long = try {
-        val text = file.readText()
-        val keepChars = (maxBytes * keepRatio).toInt()
-        var cut = text.length - keepChars
-        if (cut < 0) cut = 0
-        val newline = text.indexOf('\n', cut)
-        val kept = if (newline >= 0) text.substring(newline + 1) else text.takeLast(keepChars)
-        file.writeText(kept)
-        kept.toByteArray(Charsets.UTF_8).size.toLong()
-    } catch (_: Throwable) {
-        0L
+        size = RustCore.truncatingLogAppend(
+            file.absolutePath, maxBytes, keepRatio, size, bytes
+        )
     }
 
     @Synchronized
@@ -145,16 +115,6 @@ object DiagLog {
     const val ERROR_FILE_NAME = "diag-error.log"
 
     private class Entry(val level: DiagLevel, val at: Long, val text: String)
-
-    /**
-     * 同一个模板在短时间内反复出现时（例如整批重试连续 4 次同样的网络失败），
-     * 只写第一行，收尾补一行「重复 N 次」。窗口 60 秒：跨窗口的重复仍会各写一次，
-     * 便于看出「凌晨这次失败」和「中午那次」是不是同一类。
-     */
-    private const val DEDUPE_WINDOW_MS = 60_000L
-    private var lastText: String? = null
-    private var lastAt = 0L
-    private var repeatCount = 0
 
     private val queue = ArrayBlockingQueue<Entry>(QUEUE_CAPACITY)
     private val timeFormat = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
@@ -316,22 +276,17 @@ object DiagLog {
 
     @Synchronized
     private fun writeNow(entry: Entry) {
-        if (entry.text == lastText && entry.at - lastAt <= DEDUPE_WINDOW_MS) {
-            repeatCount++
-            lastAt = entry.at
-            return
-        }
-        flushRepeats(entry.at)
+        val decision = org.json.JSONObject(RustCore.diagRepeatProcess(entry.text, entry.at))
+        if (!decision.getBoolean("emit")) return
+        val flushCount = decision.getLong("flushRepeatCount")
+        if (flushCount > 0) flushRepeats(flushCount, entry.at)
         emit(entry)
-        lastText = entry.text
-        lastAt = entry.at
     }
 
     /** 把之前折叠掉的重复次数补成一行，跟在最后一条真实日志后面。 */
-    private fun flushRepeats(at: Long) {
-        if (repeatCount <= 0) return
-        val text = "   ^ 上一条重复 " + repeatCount + " 次"
-        repeatCount = 0
+    private fun flushRepeats(count: Long, at: Long) {
+        if (count <= 0) return
+        val text = "   ^ 上一条重复 " + count + " 次"
         try { Log.println(priority(DiagLevel.INFO), TAG, text) } catch (_: Throwable) {}
         val bytes = (timeFormat.format(Date(at)) + " " + letter(DiagLevel.INFO) + "| " + text + "\n")
             .toByteArray(Charsets.UTF_8)
@@ -359,11 +314,7 @@ object DiagLog {
     fun clear() {
         try { rotating?.clear() } catch (_: Throwable) {}
         try { errorLog?.clear() } catch (_: Throwable) {}
-        synchronized(this) {
-            lastText = null
-            lastAt = 0L
-            repeatCount = 0
-        }
+        synchronized(this) { RustCore.diagRepeatReset() }
     }
 
     /** 导出为 zip（放 cacheDir/diag/，供 FileProvider 分享）。 */
