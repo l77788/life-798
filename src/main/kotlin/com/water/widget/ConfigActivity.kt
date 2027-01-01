@@ -15,7 +15,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -29,6 +31,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.water.widget.ui.DashboardScreen
 import com.water.widget.ui.DashboardViewModel
+import com.water.widget.ui.AppUpdateResultDialog
 import com.water.widget.ui.UsageHistoryStore
 import com.water.widget.ui.WaterBillLogParser
 import com.water.widget.ui.WaterTheme
@@ -86,6 +89,17 @@ class ConfigActivity : ComponentActivity() {
             WaterTheme(mode = ThemeSettings.mode(this)) {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 val update by updates.state.collectAsStateWithLifecycle()
+                // Manual checks always surface their result (new version, up-to-date or error),
+                // instead of only silently changing the settings-row subtitle.
+                var manualUpdateCheck by remember { mutableStateOf(false) }
+                var showUpdateResult by remember { mutableStateOf(false) }
+                var dismissedTag by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(update) {
+                    if (manualUpdateCheck && !update.checking) {
+                        manualUpdateCheck = false
+                        showUpdateResult = true
+                    }
+                }
                 DashboardScreen(
                     state = state,
                     onLogin = { startActivity(Intent(this, LoginActivity::class.java)) },
@@ -125,7 +139,10 @@ class ConfigActivity : ComponentActivity() {
                         if (enabled) updates.check()
                     },
                     updateLabel = update.message.ifBlank { "点击检查是否有新版本" },
-                    onCheckUpdate = { updates.check(manual = true) },
+                    onCheckUpdate = {
+                        manualUpdateCheck = true
+                        updates.check(manual = true)
+                    },
                     waterUsageLabel = waterUsageLabel
                 )
                 if (riskDialogPending) {
@@ -137,8 +154,20 @@ class ConfigActivity : ComponentActivity() {
                         }
                     )
                 }
-                var dismissedTag by rememberSaveable { mutableStateOf<String?>(null) }
-                update.available?.takeIf { it.tag != dismissedTag }?.let { release ->
+                if (showUpdateResult) {
+                    AppUpdateResultDialog(
+                        state = update,
+                        onOpenRelease = { url ->
+                            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            catch (_: RuntimeException) { toast("没有可打开网页的应用") }
+                        },
+                        onDismiss = {
+                            update.available?.let { dismissedTag = it.tag }
+                            showUpdateResult = false
+                        }
+                    )
+                }
+                if (!showUpdateResult) update.available?.takeIf { it.tag != dismissedTag }?.let { release ->
                     AlertDialog(onDismissRequest = { dismissedTag = release.tag },
             title = { Text("发现新版本 ${release.tag}") },
                         text = { Text(release.notes.take(1500).ifBlank { "查看 GitHub 发布说明后自行选择安装。" }) },

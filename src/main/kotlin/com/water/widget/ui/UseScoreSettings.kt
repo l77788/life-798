@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -109,20 +111,23 @@ internal fun UseScoreSettingsRow(accountIdentity: String, hasAppToken: Boolean) 
         onClick = { toggle(!stored.enabled) },
         enabled = canToggle,
         shape = WaterShapeTokens.card,
-        color = MaterialTheme.colorScheme.surface,
+        // Transparent like SettingsRow / SettingsSwitchRow: the surrounding SettingsGroup
+        // glass slab is the only surface, so this row must not paint an opaque block on top.
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                    .background(Brush.linearGradient(listOf(Color(0x55FF5CA8), Color(0x334CD7FF)))),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.ToggleOn,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    tint = Color(0xFFFFD6E8)
                 )
             }
             Column(Modifier.weight(1f).padding(start = 13.dp, end = 8.dp)) {

@@ -34,6 +34,21 @@ class AppUpdatesTest {
         assertNull(AppUpdates.newest(JSONArray().put(release("v9.0.0-personal.1")), false))
     }
 
+    @Test fun themeSuffixVersionsParseAndOrderByPersonalRevision() {
+        val previous = ReleaseVersion.parse("5.6.2-personal.4-bocchi")!!
+        val current = ReleaseVersion.parse("5.6.2-personal.5-liquid-glass")!!
+        val next = ReleaseVersion.parse("5.6.2-personal.6")!!
+        assertEquals(5, current.revision)
+        assertTrue(current > previous)
+        assertTrue(next > current)
+        val releases = JSONArray().put(release("v5.6.2-personal.4-bocchi", true))
+            .put(release("v5.6.2-personal.5-liquid-glass", true))
+            .put(release("v5.6.2-personal.6", true))
+        assertEquals("v5.6.2-personal.6", AppUpdates.newest(releases, true)?.tag)
+        assertNull("5.6.2-personal.5-liquid glass".let(ReleaseVersion::parse))
+        assertNull(ReleaseVersion.parse("5.6.2-personal.5-../../etc"))
+    }
+
     @Test fun autoCheckPolicyHandlesIntervalsDisabledStateAndClockRollback() {
         assertFalse(AppUpdates.shouldCheck(UpdatePolicy.OFF, 100, 0))
         assertTrue(AppUpdates.shouldCheck(UpdatePolicy.DAILY, 100, 0))

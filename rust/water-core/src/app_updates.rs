@@ -56,7 +56,10 @@ impl PartialOrd for ReleaseVersion {
 fn version_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"^v?(\d+)\.(\d+)\.(\d+)(?:-(personal|alpha|beta|rc)\.(\d+))?$")
+        // `-personal.N` / `-alpha.N` 等通道号后允许再带一个可选的版本文案后缀，例如
+        // `5.6.2-personal.5-liquid-glass`、`5.6.2-personal.4-bocchi`。文案不参与排序，
+        // 同一 base 版本内仍按通道 + revision 数字比较。
+        Regex::new(r"^v?(\d+)\.(\d+)\.(\d+)(?:-(personal|alpha|beta|rc)\.(\d+)(?:-[0-9a-z][0-9a-z-]*)?)?$")
             .expect("valid release version regex")
     })
 }
@@ -277,6 +280,16 @@ mod tests {
         let personal2 = parse_version("5.4.4-personal.2").unwrap();
         assert!(stable > personal10);
         assert!(personal10 > personal2);
+        // Theme / build descriptors after the personal revision must parse and order by revision.
+        let bocchi = parse_version("v5.6.2-personal.4-bocchi").unwrap();
+        let liquid = parse_version("v5.6.2-personal.5-liquid-glass").unwrap();
+        let next = parse_version("v5.6.2-personal.6").unwrap();
+        assert_eq!(Some("personal".to_string()), liquid.suffix);
+        assert_eq!(5, liquid.revision);
+        assert!(liquid > bocchi);
+        assert!(next > liquid);
+        assert!(parse_version("v5.6.2-personal.5-liquid glass").is_none());
+        assert!(parse_version("v5.6.2-personal.5-../../etc").is_none());
         assert!(parse_version("v5.4.6/../../external").is_none());
         assert!(parse_version("v999999999999999999999.0.0").is_none());
         assert_eq!(Ordering::Equal, parse_version("v5.4.4").unwrap().cmp(&stable));
@@ -301,6 +314,20 @@ mod tests {
             None,
             newest_tag(&[release("v9.0.0-personal.1", false, false, 100)], false)
         );
+    }
+
+    #[test]
+    fn personal_theme_suffix_releases_are_selectable_when_previews_are_included() {
+        let tags = vec![
+            release("v5.6.2-personal.4-bocchi", true, false, 100),
+            release("v5.6.2-personal.5-liquid-glass", true, false, 100),
+        ];
+        assert_eq!(
+            Some("v5.6.2-personal.5-liquid-glass".to_string()),
+            newest_tag(&tags, true)
+        );
+        let next = vec![release("v5.6.2-personal.6", true, false, 100)];
+        assert_eq!(Some("v5.6.2-personal.6".to_string()), newest_tag(&next, true));
     }
 
     #[test]

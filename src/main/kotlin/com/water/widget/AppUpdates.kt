@@ -17,7 +17,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 应用发布版本号（如 `v5.6.2-personal.5-liquid-glass`）。
+ * 应用发布版本号（如 `v5.6.2-personal.6`）。
  *
  * 解析与排序规则已迁移到 Rust（`rust/water-core/src/app_updates.rs`），
  * 本类保留字段与 JSON/JNI 适配。
@@ -63,7 +63,9 @@ object AppUpdates {
     fun policy(context: Context) = prefs(context).getString("policy", "DAILY").let { saved ->
         UpdatePolicy.entries.firstOrNull { it.name == saved } ?: UpdatePolicy.DAILY
     }
-    fun includePrereleases(context: Context) = prefs(context).getBoolean("prereleases", false)
+    // 个人版 Release 全部以 GitHub Pre-release 发布（tag 形如 v5.6.2-personal.N），所以默认纳入
+    // 预发布；用户仍可在「自动检查更新」里手动关闭。
+    fun includePrereleases(context: Context) = prefs(context).getBoolean("prereleases", true)
 
     fun shouldCheck(policy: UpdatePolicy, now: Long, last: Long) =
         RustCore.appUpdatesShouldCheck(policy.name, now, last)
@@ -118,7 +120,11 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try {
                 val release = AppUpdates.fetch(AppUpdates.includePrereleases(context))
-                val current = requireNotNull(ReleaseVersion.parse(BuildConfig.VERSION_NAME))
+                val current = ReleaseVersion.parse(BuildConfig.VERSION_NAME)
+                if (current == null) {
+                    mutableState.value = UpdateState(message = "无法识别当前版本 v${BuildConfig.VERSION_NAME}，请前往发布页手动检查")
+                    return@launch
+                }
                 val newer = release?.takeIf { it.version > current }
                 mutableState.value = UpdateState(message = when {
                     newer != null -> "发现${if (newer.prerelease) "预发布" else "正式"}版本 ${newer.tag}"
