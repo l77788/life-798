@@ -8,7 +8,7 @@
 
 - 个人版基线：`wasdwx/life-798` 的 `personal/main` 分支 v5.6.2（MIT License）。
 - 本仓库保留上游原作者 `nocookies111/life-798` 与社区维护者 `wasdwx/life-798` 的署名与许可证。
-- 个人化改动：应用名「小水滴·个人版」、独立包名 `com.l77788.waterwidget`、青绿色水滴图标、版本 `5.6.2-personal.3`（versionCode 33）、独立发布签名、应用内更新检查与仓库链接改指向 `l77788/life-798`。
+- 个人化改动：应用名「小水滴·个人版」、独立包名 `com.l77788.waterwidget`、青绿色水滴图标、版本 `5.6.2-personal.4-bocchi`（versionCode 35，孤独摇滚暗色动漫主题）、独立发布签名、应用内更新检查与仓库链接改指向 `l77788/life-798`。
 - 短信登录、设备启停和 App 端积分任务均使用源码中公开的官方 `3.1.11` 协议签名（`OctSignature`/`ProtocolSign`），不依赖隐藏盐值；`SIGN_SALT`、`MINI_SIGN_SALT`、`API_CID` 只在小程序遗留分支和手动导入旧 token 时才会用到。
 - 本个人版不保证服务端长期可用或积分到账，请遵守平台规则并自担使用风险。
 
@@ -82,7 +82,7 @@ GitHub Actions 也需配置同名的 secret；缺少任何发布配置时工作�
 
 ### 个人版发布规则
 
-Tag 必须等于 `v` 加 `app/build.gradle.kts` 中的 `versionName`，个人版为 `v5.6.2-personal.3`。
+Tag 必须等于 `v` 加 `app/build.gradle.kts` 中的 `versionName`，个人版为 `v5.6.2-personal.4-bocchi`。
 带 `-personal.1` 后缀的版本视为预发布；应用内的更新检查读取 `l77788/life-798` 的 Release，忽略草稿及没有就绪 APK 的 release，预发布默认不提示。
 GitHub Actions 也会安装 Rust 与 NDK 并运行 `cargo test`、Gradle 单测、lint 和签名构建；本地构建使用 JDK 21、Gradle 9.5、Android SDK（platform 37.0、build-tools 36.0.0）、NDK 28.2 和自有签名密钥。
 
