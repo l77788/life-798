@@ -46,11 +46,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.water.widget.ui.WaterTheme
+import com.water.widget.ui.GlassSurface
+import com.water.widget.ui.LiquidScaffold
 import io.github.g00fy2.quickie.QRResult
 import io.github.g00fy2.quickie.ScanCustomCode
 import io.github.g00fy2.quickie.config.BarcodeFormat
@@ -294,16 +297,16 @@ private fun DeviceAddScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    LiquidScaffold {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         DeviceAddHero()
 
         DeviceAddCard {
@@ -392,6 +395,7 @@ private fun DeviceAddScreen(
         ) {
             Text("取消")
         }
+        }
     }
 }
 
@@ -445,10 +449,14 @@ private fun DeviceLookupPreview(
 @Composable
 private fun DeviceAddHero() {
     val colors = MaterialTheme.colorScheme
-    Card(
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.primaryContainer),
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.16f))
+        tint = Color(0x66FF5CA8),
+        fallbackTint = Color(0xE62A1530),
+        blurRadius = 12.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 20.dp
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -462,11 +470,12 @@ private fun DeviceAddHero() {
 
 @Composable
 private fun DeviceAddCard(content: @Composable () -> Unit) {
-    Card(
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) { content() }
     }

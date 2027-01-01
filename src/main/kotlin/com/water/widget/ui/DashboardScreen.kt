@@ -1,6 +1,5 @@
 package com.water.widget.ui
 
-import android.os.Build
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateColorAsState
@@ -67,8 +66,6 @@ import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
@@ -79,6 +76,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +88,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
@@ -105,6 +105,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,13 +118,16 @@ import com.water.widget.TaskRiskConsent
 import com.water.widget.WaterControlPhase
 import com.water.widget.WaterControlSession
 import com.water.widget.WaterUsageSettings
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -183,14 +187,9 @@ fun DashboardScreen(
     val taskScrollState = rememberScrollState()
     val mineScrollState = rememberScrollState()
     val mineOverscrollEffect = rememberOverscrollEffect()
-    val blurBackdrop = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        rememberLayerBackdrop {
-            drawRect(colors.background)
-            drawContent()
-        }
-    } else {
-        null
-    }
+    // Records the live-house backdrop (wallpaper + scrim + stage glows) that every
+    // GlassSurface on this screen samples through vibrancy / blur / lens.
+    val liquidBackdrop = rememberLayerBackdrop()
     val pageTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 28.dp
     val bottomContentPadding = 92.dp +
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -200,32 +199,20 @@ fun DashboardScreen(
     var showSupportDialog by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize().background(colors.background)) {
-        Image(
-            painter = painterResource(R.drawable.bocchi_bg),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize()
-        )
         Box(
-            Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0x99070912),
-                            Color(0xB3070912),
-                            Color(0xE6070912)
-                        )
-                    )
-                )
-        )
-        HorizontalPager(
-            state = pagerState,
             modifier = Modifier
-                .fillMaxSize()
-                .overscroll(mineOverscrollEffect)
-                .then(if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop) else Modifier)
-        ) { page ->
+                .matchParentSize()
+                .layerBackdrop(liquidBackdrop)
+        ) {
+            LiquidWallpaper(Modifier.matchParentSize())
+        }
+        CompositionLocalProvider(LocalLiquidBackdrop provides liquidBackdrop) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .overscroll(mineOverscrollEffect)
+            ) { page ->
             when (DashboardTab.entries[page]) {
                 DashboardTab.CONTROL -> {
                     WaterPullRefresh(
@@ -323,18 +310,18 @@ fun DashboardScreen(
                     }
                 }
             }
+            }
+            BottomTabs(
+                selectedTab = selectedTab,
+                pagerState = pagerState,
+                onSelect = { tab ->
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(tab.ordinal)
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
-        BottomTabs(
-            selectedTab = selectedTab,
-            pagerState = pagerState,
-            onSelect = { tab ->
-                coroutineScope.launch {
-                    pagerState.animateScrollToPage(tab.ordinal)
-                }
-            },
-            backdrop = blurBackdrop,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 
     if (showAccountSwitcher) {
@@ -449,6 +436,18 @@ private fun HeroCard(state: DashboardSummaryUiState, onAccountAction: () -> Unit
             .fillMaxWidth()
             .height(218.dp)
             .clip(shape)
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.46f),
+                        Color.White.copy(alpha = 0.08f),
+                        Color(0x77FF5CA8),
+                        Color(0x664CD7FF)
+                    )
+                ),
+                shape
+            )
     ) {
         Image(
             painter = painterResource(R.drawable.bocchi_hero),
@@ -479,6 +478,20 @@ private fun HeroCard(state: DashboardSummaryUiState, onAccountAction: () -> Unit
                             Color(0x33070912),
                             Color(0x00070912),
                             Color(0x88070912)
+                        )
+                    )
+                )
+        )
+        // Specular glass sheen sliding down from the top edge.
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.White.copy(alpha = 0.16f),
+                            0.26f to Color.White.copy(alpha = 0.03f),
+                            0.5f to Color.Transparent
                         )
                     )
                 )
@@ -533,7 +546,16 @@ private fun HeroCard(state: DashboardSummaryUiState, onAccountAction: () -> Unit
                     shape = RoundedCornerShape(50),
                     color = Color(0x33101222),
                     contentColor = Color.White,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.62f),
+                                Color.White.copy(alpha = 0.14f),
+                                Color(0x99FF8FC0)
+                            )
+                        )
+                    )
                 ) {
                     Row(
                         Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
@@ -588,11 +610,11 @@ private fun HeroCard(state: DashboardSummaryUiState, onAccountAction: () -> Unit
 private fun TodayOverviewCard(usage: WaterUsageUiState) {
     val colors = MaterialTheme.colorScheme
     val brand = WaterThemeTokens.brand
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = Color(0xD9101322)),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        blurRadius = 12.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 20.dp
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -718,11 +740,11 @@ internal fun DeviceCard(
             )
         }
     }
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = Color(0xCC101322)),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -892,22 +914,23 @@ private fun DeviceListItem(
     val selected = device.isControlCenterDevice
     val containerColor by animateColorAsState(
         targetValue = if (selected) {
-            Color(0xE61B1428)
+            Color(0x66301938)
         } else {
-            Color(0xB3101322)
+            Color(0x3D101322)
         },
         label = "deviceCardColor"
     )
-    Card(
-        onClick = onSelect,
+    GlassSurface(
         modifier = modifier,
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(
-            1.dp,
-            if (selected) colors.primary.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.08f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        tint = containerColor,
+        fallbackTint = if (selected) Color(0xE61B1428) else Color(0xB3101322),
+        blurRadius = 8.dp,
+        refractionHeight = 8.dp,
+        refractionAmount = 12.dp,
+        shadow = null,
+        highlight = Highlight.Default.copy(alpha = if (selected) 1f else 0.55f),
+        onClick = onSelect
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -1003,6 +1026,24 @@ private fun DeviceListItem(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        }
+        if (selected) {
+            // Pink → violet rim light marks the control-center device.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                colors.primary.copy(alpha = 0.85f),
+                                colors.tertiary.copy(alpha = 0.55f),
+                                Color.White.copy(alpha = 0.25f)
+                            )
+                        ),
+                        shape
+                    )
+            )
         }
     }
 }
@@ -1135,7 +1176,12 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, Modifier.padding(start = 4.dp), fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold, color = Color(0xFFFFB8D8))
-        Surface(shape = WaterShapeTokens.card, color = Color(0xCC101322)) {
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            blurRadius = 14.dp,
+            refractionHeight = 12.dp,
+            refractionAmount = 22.dp
+        ) {
             Column(content = content)
         }
     }
@@ -1143,7 +1189,9 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
 
 @Composable
 internal fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = Color(0x99101322), tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
+    // Rows are clear: the surrounding SettingsGroup slab is the single glass layer, so the rows
+    // show the blurred wallpaper instead of stacking another blur on top of it.
+    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0x44FF5CA8), Color(0x334CD7FF)))), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = Color(0xFFFFD6E8))
@@ -1167,7 +1215,7 @@ internal fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit = {}
 ) {
-    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = Color(0x99101322), tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, shape = WaterShapeTokens.card, color = Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0x44FF5CA8), Color(0x334CD7FF)))), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = Color(0xFFFFD6E8))
@@ -1278,27 +1326,62 @@ private fun BottomTabs(
     selectedTab: DashboardTab,
     pagerState: PagerState,
     onSelect: (DashboardTab) -> Unit,
-    backdrop: LayerBackdrop?,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
+    val backdrop = LocalLiquidBackdrop.current
+    val dockShape = RoundedCornerShape(32.dp)
+    val pillShape = RoundedCornerShape(18.dp)
+    val dockModifier = if (backdrop != null) {
+        Modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = { dockShape },
+            effects = {
+                vibrancy()
+                blur(8.dp.toPx())
+                lens(22.dp.toPx(), 22.dp.toPx())
+            },
+            highlight = { Highlight.Default },
+            shadow = {
+                Shadow(
+                    radius = 26.dp,
+                    offset = DpOffset(0.dp, 9.dp),
+                    color = Color(0xAA05060F),
+                    alpha = 1f
+                )
+            },
+            innerShadow = { InnerShadow(radius = 10.dp, alpha = 0.5f) },
+            onDrawSurface = {
+                drawRect(LiquidGlassDefaults.DockTint)
+                drawRect(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.White.copy(alpha = 0.22f),
+                            0.32f to Color.White.copy(alpha = 0.05f),
+                            0.62f to Color.Transparent,
+                            1f to Color(0x40FF5CA8)
+                        ),
+                        startY = 0f,
+                        endY = size.height
+                    )
+                )
+            }
+        )
+    } else {
+        Modifier
+            .clip(dockShape)
+            .background(LiquidGlassDefaults.FallbackTint)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), dockShape)
+    }
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 8.dp)
-            .windowInsetsPadding(WindowInsets.navigationBars),
-        shape = RoundedCornerShape(26.dp),
-        color = Color(0xEE111422),
-        contentColor = colors.onSurface,
-        tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .height(64.dp)
+            .then(dockModifier)
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val itemWidth = maxWidth / DashboardTab.entries.size
             val indicatorWidth = minOf(itemWidth - 20.dp, 64.dp)
             Box(
@@ -1329,8 +1412,57 @@ private fun BottomTabs(
                         scaleX = 1f - 0.18f * transitionPhase
                         scaleY = 1f - 0.10f * transitionPhase
                     }
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(colors.primary, colors.tertiary)))
+                    .then(
+                        if (backdrop != null) {
+                            Modifier.drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { pillShape },
+                                effects = {
+                                    lens(
+                                        refractionHeight = 10.dp.toPx(),
+                                        refractionAmount = 14.dp.toPx(),
+                                        chromaticAberration = true
+                                    )
+                                },
+                                highlight = { Highlight.Default.copy(alpha = 0.9f) },
+                                shadow = {
+                                    Shadow(
+                                        radius = 12.dp,
+                                        offset = DpOffset(0.dp, 3.dp),
+                                        color = Color(0x66FF5CA8),
+                                        alpha = 1f
+                                    )
+                                },
+                                innerShadow = { InnerShadow(radius = 7.dp, alpha = 0.5f) },
+                                onDrawSurface = {
+                                    drawRect(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                colors.primary.copy(alpha = 0.86f),
+                                                Color(0xFFC36BFF).copy(alpha = 0.80f),
+                                                colors.tertiary.copy(alpha = 0.82f)
+                                            )
+                                        )
+                                    )
+                                    drawRect(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.38f),
+                                                Color.Transparent,
+                                                Color(0x334CD7FF)
+                                            ),
+                                            startY = 0f,
+                                            endY = size.height
+                                        )
+                                    )
+                                }
+                            )
+                        } else {
+                            Modifier
+                                .clip(pillShape)
+                                .background(Brush.linearGradient(listOf(colors.primary, colors.tertiary)))
+                        }
+                    )
             )
             Row(modifier = Modifier.fillMaxSize().selectableGroup()) {
                 BottomTab(
@@ -1411,11 +1543,11 @@ private fun RowScope.BottomTab(
 @Composable
 private fun InfoCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = Color(0xD9101322)),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

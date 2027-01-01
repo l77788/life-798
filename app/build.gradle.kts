@@ -106,8 +106,8 @@ android {
         applicationId = "com.l77788.waterwidget"
         minSdk = 33
         targetSdk = 35
-        versionCode = 35
-        versionName = "5.6.2-personal.4-bocchi"
+        versionCode = 36
+        versionName = "5.6.2-personal.5-liquid-glass"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -235,6 +235,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.3")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.3")
+    // 2.0.1 is the newest backdrop release built against compileSdk 37.0 (2.0.2's AAR requires
+    // compileSdk 37.2, which this project's AGP/SDK do not provide).
+    implementation("io.github.kyant0:backdrop:2.0.1")
     implementation("com.alipay.sdk:alipaysdk-android:15.8.16")
     // 与 ImageToolbox 相同的 CameraX + ML Kit 扫码路线；bundled 模型无需依赖 Google Play 服务。
     implementation("com.github.T8RIN.QuickieExtended:quickie-bundled:1.18.1")

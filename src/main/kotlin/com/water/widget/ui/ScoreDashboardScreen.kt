@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -80,7 +81,7 @@ fun ScoreDashboardScreen(
     val headerHeight = with(LocalDensity.current) { headerHeightPx.toDp() }
     val indicatorTopOffset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 16.dp + headerHeight
 
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    LiquidScaffold(modifier = modifier) {
         WaterPullRefresh(
             isRefreshing = refreshing,
             onRefresh = onRefresh,
@@ -142,10 +143,11 @@ fun ScoreDashboardScreen(
                 if (states.isEmpty()) {
                     item {
                         PullRefreshOffsetContent(pullOffset) {
-                            Card(
-                                shape = WaterShapeTokens.card,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            GlassSurface(
+                                modifier = Modifier.fillMaxWidth(),
+                                blurRadius = 14.dp,
+                                refractionHeight = 12.dp,
+                                refractionAmount = 22.dp
                             ) {
                                 Column(
                                     Modifier.padding(18.dp),
@@ -181,10 +183,14 @@ fun ScoreDashboardScreen(
 
 @Composable
 private fun ScoreSummaryCard(accountCount: Int, readyAccountCount: Int, totalAvailableScore: Int, loading: Boolean) {
-    Card(
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
         shape = WaterShapeTokens.prominent,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        tint = Color(0x66FF5CA8),
+        fallbackTint = Color(0xE62A1530),
+        blurRadius = 12.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 20.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("积分概览", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -220,10 +226,11 @@ private fun ScoreAccountCard(state: ScoreUiState) {
     val visibleLogs = state.logs.take(visibleLogCount)
     val hasMoreLogs = visibleLogCount < state.logs.size
 
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
@@ -312,10 +319,11 @@ private fun WaterBillAccountCard(
             knownSize = state.bills.size
         }
     }
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(state.accountName, fontSize = 18.sp, fontWeight = FontWeight.Bold)

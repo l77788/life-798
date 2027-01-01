@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -64,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alipay.sdk.app.PayTask
 import com.water.widget.ui.PullRefreshOffsetContent
+import com.water.widget.ui.GlassSurface
+import com.water.widget.ui.LiquidGlassDefaults
+import com.water.widget.ui.LiquidScaffold
 import com.water.widget.ui.WaterPullRefresh
 import com.water.widget.ui.WaterShapeTokens
 import com.water.widget.ui.WaterTheme
@@ -562,11 +566,7 @@ internal fun WalletScreen(
     var headerHeightPx by remember { mutableIntStateOf(0) }
     val headerHeight = with(LocalDensity.current) { headerHeightPx.toDp() }
     val indicatorTopOffset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp + headerHeight
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground
-    ) {
+    LiquidScaffold {
         WaterPullRefresh(
             isRefreshing = state.refreshing,
             onRefresh = { if (!state.loading && !state.exchangeInProgress) onRefresh() },
@@ -645,10 +645,11 @@ internal fun WalletScreen(
                 if (state.missingAppToken) {
                     item {
                         PullRefreshOffsetContent(pullOffset) {
-                            Card(
-                                shape = WaterShapeTokens.card,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            GlassSurface(
+                                modifier = Modifier.fillMaxWidth(),
+                                blurRadius = 14.dp,
+                                refractionHeight = 12.dp,
+                                refractionAmount = 22.dp
                             ) {
                                 Column(
                                     modifier = Modifier.padding(20.dp),
@@ -715,10 +716,11 @@ internal fun WalletScreen(
                     if (showingExchange && state.selectedEndpointId != null) {
                         item {
                             PullRefreshOffsetContent(pullOffset) {
-                                Card(
+                                GlassSurface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = WaterShapeTokens.card,
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                                    blurRadius = 14.dp,
+                                    refractionHeight = 12.dp,
+                                    refractionAmount = 22.dp
                                 ) {
                                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("积分兑换", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -897,21 +899,19 @@ private fun WalletCard(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Card(
+    GlassSurface(
         onClick = onClick,
         enabled = enabled,
+        role = Role.RadioButton,
         modifier = Modifier.fillMaxWidth().semantics {
             this.selected = selected
             role = Role.RadioButton
         },
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        )
+        tint = if (selected) Color(0x66FF5CA8) else LiquidGlassDefaults.CardTint,
+        fallbackTint = if (selected) Color(0xE61B1428) else LiquidGlassDefaults.FallbackTint,
+        blurRadius = 10.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 16.dp
     ) {
         Row(
             modifier = Modifier.padding(18.dp),
@@ -935,21 +935,19 @@ private fun ProductCard(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Card(
+    GlassSurface(
         onClick = onClick,
         enabled = enabled,
+        role = Role.RadioButton,
         modifier = Modifier.fillMaxWidth().semantics {
             this.selected = selected
             role = Role.RadioButton
         },
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        )
+        tint = if (selected) Color(0x664CD7FF) else LiquidGlassDefaults.CardTint,
+        fallbackTint = if (selected) Color(0xE6122636) else LiquidGlassDefaults.FallbackTint,
+        blurRadius = 10.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 16.dp
     ) {
         Row(
             modifier = Modifier.padding(18.dp),

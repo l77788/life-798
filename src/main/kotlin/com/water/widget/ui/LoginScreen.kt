@@ -82,17 +82,17 @@ fun LoginScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    LiquidScaffold(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         LoginHero(state = state, loading = loading, onPlatformChange = onPlatformChange, onBack = onBack)
 
         SectionCard(state.platformTitle, state.nextHint) {
@@ -187,6 +187,7 @@ fun LoginScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -217,10 +218,11 @@ private fun LoginHero(
 
 @Composable
 private fun SectionCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        blurRadius = 12.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 20.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)

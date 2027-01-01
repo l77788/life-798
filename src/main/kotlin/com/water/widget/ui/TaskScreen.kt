@@ -16,8 +16,6 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -73,10 +71,11 @@ fun TaskScreen(
         modifier = modifier.fillMaxWidth().background(Color.Transparent),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Card(
-            shape = WaterShapeTokens.card,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            blurRadius = 14.dp,
+            refractionHeight = 12.dp,
+            refractionAmount = 22.dp
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("今日任务", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -177,10 +176,11 @@ fun TaskScreen(
 @Composable
 private fun AccountLogCard(group: TaskLogGroup, accountLabel: String?) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Text(accountLabel ?: "整体运行", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)

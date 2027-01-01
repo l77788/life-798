@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -70,21 +71,22 @@ fun AccountsScreen(
     onRelogin: (String, Boolean) -> Unit,
     onBack: () -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    LiquidScaffold {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         item { AccountsHero(accounts.size, onBack) }
         item {
-            Card(
-                shape = WaterShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                blurRadius = 14.dp,
+                refractionHeight = 12.dp,
+                refractionAmount = 22.dp
             ) {
                 Column(
                     Modifier.fillMaxWidth().padding(if (accounts.isEmpty()) 18.dp else 12.dp),
@@ -124,6 +126,7 @@ fun AccountsScreen(
                 AccountCard(account, onSetCurrent, onSetAppToken, onRevealToken, onDelete, onCheckLogin, onRelogin)
             }
         }
+        }
     }
 }
 
@@ -150,10 +153,11 @@ private fun AccountsHero(accountCount: Int, onBack: () -> Unit) {
 
 @Composable
 private fun EmptyAccountsCard() {
-    Surface(
+    GlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = WaterShapeTokens.card,
-        color = MaterialTheme.colorScheme.surface
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
@@ -182,12 +186,13 @@ private fun AccountCard(
 ) {
     var showDetails by remember { mutableStateOf(false) }
     var showManualActions by remember { mutableStateOf(false) }
-    Card(
-        shape = WaterShapeTokens.card,
-        colors = CardDefaults.cardColors(
-            containerColor = if (account.current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        tint = if (account.current) Color(0x66FF5CA8) else LiquidGlassDefaults.CardTint,
+        fallbackTint = if (account.current) Color(0xE61B1428) else LiquidGlassDefaults.FallbackTint,
+        blurRadius = 14.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 22.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
