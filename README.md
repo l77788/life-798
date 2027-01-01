@@ -39,7 +39,7 @@
 
 ### Rust 核心（渐进式重构）
 
-项目正在按「Rust 核心 + Kotlin/Compose 界面」渐进重构，分支为 `rust-refactor`：
+项目已按「Rust 核心 + Kotlin/Compose 界面」完成渐进式重构并合入 `personal/main`（`rust-refactor` 分支已同步）：
 
 - Rust workspace：`rust/Cargo.toml`，核心 crate 为 `rust/water-core`（`cdylib` + `rlib`）。
 - JNI 桥：`src/main/kotlin/com/water/widget/RustCore.kt`，对应 Rust 侧 `rust/water-core/src/jni_bridge.rs`。
