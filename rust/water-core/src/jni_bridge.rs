@@ -803,14 +803,18 @@ fn with_auth_tagger<T>(
     let mut tagger = |value: &str| -> Option<String> {
         let jvalue = env.new_string(value).ok()?;
         let obj = JObject::from(jvalue);
-        let result = env
-            .call_static_method(
+        let result = match env.call_static_method(
                 "com/water/widget/AuthRedactor",
                 "tagFor",
                 "(Ljava/lang/String;)Ljava/lang/String;",
                 &[JValue::Object(&obj)],
-            )
-            .ok()?;
+            ) {
+            Ok(result) => result,
+            Err(_) => {
+                let _ = env.exception_clear();
+                return None;
+            }
+        };
         let value = result.l().ok()?;
         if value.is_null() {
             return None;
@@ -1513,23 +1517,30 @@ fn with_day_key<T>(
     action: impl FnOnce(&mut dyn FnMut(i64) -> String) -> T,
 ) -> T {
     let mut day_key = |time_millis: i64| -> String {
-        let result = env.call_static_method(
+        let result = match env.call_static_method(
             "com/water/widget/ui/UsageHistoryStore",
             "dayKeyFor",
             "(J)Ljava/lang/String;",
             &[JValue::Long(time_millis)],
-        );
-        if let Ok(value) = result {
-            if let Ok(object) = value.l() {
-                if !object.is_null() {
-                    let string = JString::from(object);
-                    let owned = match env.get_string(&string) {
-                        Ok(text) => Some(String::from(text)),
-                        Err(_) => None,
-                    };
-                    if let Some(text) = owned {
-                        return text;
+        ) {
+            Ok(value) => value,
+            Err(_) => {
+                let _ = env.exception_clear();
+                return String::new();
+            }
+        };
+        if let Ok(object) = result.l() {
+            if !object.is_null() {
+                let string = JString::from(object);
+                let owned = match env.get_string(&string) {
+                    Ok(text) => Some(String::from(text)),
+                    Err(_) => {
+                        let _ = env.exception_clear();
+                        None
                     }
+                };
+                if let Some(text) = owned {
+                    return text;
                 }
             }
         }

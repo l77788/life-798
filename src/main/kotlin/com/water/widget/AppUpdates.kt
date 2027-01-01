@@ -17,7 +17,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 应用发布版本号（如 `v5.6.2-personal.2`）。
+ * 应用发布版本号（如 `v5.6.2-personal.3`）。
  *
  * 解析与排序规则已迁移到 Rust（`rust/water-core/src/app_updates.rs`），
  * 本类保留字段与 JSON/JNI 适配。
