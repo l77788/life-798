@@ -294,6 +294,21 @@ pub fn summarize(body: &str, tagger: &mut Tagger) -> String {
     format!("(non-json len={}) {shown}", body.chars().count())
 }
 
+/// Mirrors `AccountsScreen.maskToken`: hide the middle of a login token for
+/// on-screen display; blank values read "未登录", short tokens are fully masked.
+pub fn mask_token(token: &str) -> String {
+    if token.trim().is_empty() {
+        return "未登录".to_string();
+    }
+    let chars: Vec<char> = token.chars().collect();
+    if chars.len() <= 8 {
+        return "••••••••".to_string();
+    }
+    let head: String = chars[..4].iter().collect();
+    let tail: String = chars[chars.len() - 4..].iter().collect();
+    format!("{head}••••••••{tail}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -518,5 +533,17 @@ mod tests {
         assert!(!summary.contains("dev-000111"));
         assert!(summary.contains("did="));
         assert!(summary.contains("oid="));
+    }
+
+    #[test]
+    fn mask_token_blanks_short_tokens_and_reveals_only_outer_four_chars() {
+        assert_eq!("未登录", mask_token(""));
+        assert_eq!("未登录", mask_token("   \t"));
+        assert_eq!("••••••••", mask_token("12345678"));
+        assert_eq!("••••••••", mask_token("short"));
+        assert_eq!("1234••••••••6789", mask_token("123456789"));
+        let masked = mask_token("eyJhbGciOiJIUzI1NiJ9.fake-token-value-for-test");
+        assert_eq!("eyJh••••••••test", masked);
+        assert!(!masked.contains("fake-token"));
     }
 }

@@ -1,5 +1,6 @@
 package com.water.widget
 
+import com.water.widget.ui.maskToken
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -14,6 +15,16 @@ import org.junit.Test
  * 同时**字段名必须保留**（否则就看不出服务端返回了哪些字段）。
  */
 class AuthRedactorTest {
+
+    @Test fun maskedTokensHideTheMiddleAndHandleShortOrBlankValues() {
+        assertEquals("未登录", maskToken(""))
+        assertEquals("未登录", maskToken("   "))
+        assertEquals("••••••••", maskToken("12345678"))
+        assertEquals("1234••••••••6789", maskToken("123456789"))
+        val masked = maskToken(token)
+        assertEquals("eyJh••••••••test", masked)
+        assertFalse(masked.contains("fake-token"))
+    }
 
     private val phone = "13800001234"
     private val smsCode = "654321"

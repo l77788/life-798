@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.water.widget.RustCore
 import com.water.widget.TokenValidity
 
 data class AccountCardState(
@@ -333,8 +334,4 @@ fun TextEntryDialog(
     }
 }
 
-fun maskToken(token: String): String = when {
-    token.isBlank() -> "未登录"
-    token.length <= 8 -> "••••••••"
-    else -> token.take(4) + "••••••••" + token.takeLast(4)
-}
+fun maskToken(token: String): String = RustCore.maskToken(token)

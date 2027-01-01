@@ -2532,3 +2532,15 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterControlIsCurren
         0
     }
 }
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeMaskToken(
+    mut env: JNIEnv,
+    _this: JObject,
+    token: JString,
+) -> jstring {
+    let Some(token) = read_string(&mut env, &token) else {
+        return ptr::null_mut();
+    };
+    to_jstring(&mut env, auth_redactor::mask_token(&token))
+}

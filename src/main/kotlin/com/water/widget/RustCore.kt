@@ -1261,4 +1261,11 @@ object RustCore {
             reservationId
         )
     }
+
+    private external fun nativeMaskToken(token: String): String
+
+    fun maskToken(token: String): String {
+        ensureLoaded()
+        return nativeMaskToken(token)
+    }
 }
