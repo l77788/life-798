@@ -9,6 +9,7 @@ pub mod app_updates;
 pub mod auth_redactor;
 pub mod crypto;
 pub mod daily_sign_in;
+pub mod dashboard_ui;
 pub mod device_detail;
 pub mod device_id;
 pub mod diag_rotation;

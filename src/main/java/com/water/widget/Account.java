@@ -162,7 +162,7 @@ public class Account {
         return out;
     }
 
-    private JSONObject stateJson() {
+    public JSONObject stateJson() {
         try {
             return new JSONObject()
                     .put("phone", n(phone))

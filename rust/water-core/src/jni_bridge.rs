@@ -5,6 +5,7 @@ use crate::account;
 use crate::app_updates;
 use crate::auth_redactor;
 use crate::daily_sign_in;
+use crate::dashboard_ui;
 use crate::device_detail;
 use crate::device_id;
 use crate::device_status;
@@ -2412,4 +2413,31 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeWalletMoneyText(
     value: jdouble,
 ) -> jstring {
     to_jstring(&mut env, wallet::money_text(value))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDashboardSummaryFrom(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    let result = with_day_key(&mut env, |day_key| {
+        dashboard_ui::summary_from(&input_json, day_key)
+    });
+    jstring_result(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeDashboardAccountsFrom(
+    mut env: JNIEnv,
+    _this: JObject,
+    input_json: JString,
+) -> jstring {
+    let Some(input_json) = read_string(&mut env, &input_json) else {
+        return ptr::null_mut();
+    };
+    jstring_result(&mut env, dashboard_ui::accounts_from(&input_json))
 }

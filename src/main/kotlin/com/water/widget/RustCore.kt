@@ -1192,4 +1192,18 @@ object RustCore {
         ensureLoaded()
         return nativeWalletMoneyText(value)
     }
+
+    private external fun nativeDashboardSummaryFrom(inputJson: String): String
+
+    private external fun nativeDashboardAccountsFrom(inputJson: String): String
+
+    fun dashboardSummaryFrom(inputJson: String): String {
+        ensureLoaded()
+        return nativeDashboardSummaryFrom(inputJson)
+    }
+
+    fun dashboardAccountsFrom(inputJson: String): String {
+        ensureLoaded()
+        return nativeDashboardAccountsFrom(inputJson)
+    }
 }

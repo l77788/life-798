@@ -1,11 +1,12 @@
 package com.water.widget.ui
 
 import com.water.widget.Account
+import com.water.widget.RustCore
 import com.water.widget.TokenValidity
 import com.water.widget.WaterEstimate
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
-import java.util.Locale
 
 data class DashboardSummaryUiState(
     val accountTitle: String,
@@ -49,6 +50,12 @@ data class DashboardAccountUiState(
     val isCurrent: Boolean
 )
 
+/**
+ * 主页摘要与账号列表状态推导。纯逻辑（账号标题/登录文案、积分钱包金额、
+ * 设备列表、今日/本月/本年用水汇总、账号列表）已迁移到 Rust
+ * （`rust/water-core/src/dashboard_ui.rs`）；本对象只负责 JSON/JNI 适配。
+ * 本地零点与本地日期键仍由 Android 设备日历计算后传给 Rust。
+ */
 object DashboardUiStateFactory {
     fun from(
         account: Account?,
@@ -62,146 +69,120 @@ object DashboardUiStateFactory {
         appStatus: TokenValidity = TokenValidity.UNCHECKED,
         alipayStatus: TokenValidity = TokenValidity.UNCHECKED
     ): DashboardSummaryUiState {
-        if (account == null) {
-            return DashboardSummaryUiState(
-                accountTitle = "未登录",
-                accountSubtitle = "登录账号后即可使用设备与积分",
-                scoreTitle = "--",
-                scoreSubtitle = "登录后查看积分与钱包",
-                hasAccount = false,
-                hasAppToken = false,
-                hasDevices = false,
-                accountCount = accountCount,
-                devices = emptyList(),
-                usage = WaterUsageUiState(showWaterEstimate = waterEstimate.visible)
+        val input = JSONObject()
+            .put("account", account?.stateJson() ?: JSONObject.NULL)
+            .put("accountCount", accountCount)
+            .put("validScore", validScore ?: JSONObject.NULL)
+            .put("scoreJson", scoreJson?.toString() ?: JSONObject.NULL)
+            .put("usageOverride", usageOverride?.toJson() ?: JSONObject.NULL)
+            .put("walletBalance", walletBalance ?: JSONObject.NULL)
+            .put(
+                "waterEstimate",
+                JSONObject()
+                    .put("visible", waterEstimate.visible)
+                    .put("volumeMl", waterEstimate.volumeMl)
+                    .put("amountYuan", waterEstimate.amountYuan)
+            )
+            .put("walletMessage", walletMessage ?: JSONObject.NULL)
+            .put("appStatus", appStatus.name)
+            .put("alipayStatus", alipayStatus.name)
+        if (account != null && usageOverride == null) {
+            val now = Calendar.getInstance()
+            input.put(
+                "todayStartMillis",
+                Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+            )
+            val todayKey = UsageHistoryStore.dayKeyFor(now.timeInMillis)
+            input.put("todayMonthPrefix", todayKey.take(7))
+            input.put("todayYearPrefix", todayKey.take(4))
+        }
+        val out = JSONObject(RustCore.dashboardSummaryFrom(input.toString()))
+        val devicesJson = out.optJSONArray("devices") ?: JSONArray()
+        val devices = ArrayList<DeviceUiState>(devicesJson.length())
+        for (i in 0 until devicesJson.length()) {
+            val d = devicesJson.optJSONObject(i) ?: continue
+            devices.add(
+                DeviceUiState(
+                    id = d.optString("id", ""),
+                    name = d.optString("name", ""),
+                    isControlCenterDevice = d.optBoolean("isControlCenterDevice", false)
+                )
             )
         }
-
-        val title = account.name?.takeIf { it.isNotBlank() }
-            ?: account.phone?.takeIf { it.isNotBlank() }
-            ?: "已登录账户"
-        val hasAppToken = account.hasAppToken()
-        val hasDevices = account.hasDevices()
+        val usageObj = out.optJSONObject("usage") ?: JSONObject()
+        val usage = WaterUsageUiState(
+            todayCostText = usageObj.optString("todayCostText", "--"),
+            monthCostText = usageObj.optString("monthCostText", "--"),
+            yearCostText = usageObj.optString("yearCostText", "--"),
+            todayWaterText = usageObj.optString("todayWaterText", "--"),
+            monthWaterText = usageObj.optString("monthWaterText", "--"),
+            yearWaterText = usageObj.optString("yearWaterText", "--"),
+            showWaterEstimate = usageObj.optBoolean("showWaterEstimate", true),
+            syncNote = usageObj.optString("syncNote", "仅统计已获取的记录")
+        )
         return DashboardSummaryUiState(
-            accountTitle = title,
-            accountSubtitle = loginSummary(account, appStatus, alipayStatus),
-            scoreTitle = if (validScore != null && walletBalance != null) {
-                "≈¥" + String.format(Locale.CHINA, "%.2f", validScore / 1000.0 + walletBalance)
-            } else "--",
-            scoreSubtitle = listOf(
-                walletBalance?.let { "钱包 ¥" + String.format(Locale.CHINA, "%.2f", it) } ?: "钱包未获取",
-                validScore?.let { "积分 $it（≈" + moneyText(it) + "）" } ?: "积分未获取"
-            ).joinToString("  +  ") + walletMessage?.let { "\n$it" }.orEmpty(),
-            hasAccount = true,
-            hasAppToken = hasAppToken,
-            hasDevices = hasDevices,
-            accountCount = accountCount,
-            devices = account.rememberedDevices().map { id ->
-                DeviceUiState(
-                    id = id,
-                    name = account.deviceDisplayName(id),
-                    isControlCenterDevice = id == account.selectedDeviceId()
-                )
-            },
-            usage = usageOverride ?: usageFrom(scoreJson, waterEstimate),
-            appLoginStatusText = loginState(hasAppToken, appStatus)
+            accountTitle = out.optString("accountTitle", ""),
+            accountSubtitle = out.optString("accountSubtitle", ""),
+            scoreTitle = out.optString("scoreTitle", "--"),
+            scoreSubtitle = out.optString("scoreSubtitle", ""),
+            hasAccount = out.optBoolean("hasAccount", account != null),
+            hasAppToken = out.optBoolean("hasAppToken", false),
+            hasDevices = out.optBoolean("hasDevices", false),
+            accountCount = out.optInt("accountCount", accountCount),
+            devices = devices,
+            usage = usage,
+            appLoginStatusText = out.optString("appLoginStatusText", "未完成")
         )
     }
-
-    /** 有 token 但还没检测过时，沿用"已完成"的说法，避免把未检测说成异常。 */
-    private fun loginState(hasToken: Boolean, status: TokenValidity): String = when {
-        !hasToken -> "未完成"
-        status == TokenValidity.UNCHECKED || status == TokenValidity.CHECKING -> "已完成"
-        else -> status.label
-    }
-
-    private fun isChecked(status: TokenValidity): Boolean =
-        status != TokenValidity.UNCHECKED && status != TokenValidity.CHECKING
-
-    /** 账号副标题：已统一为单一 App 账号登录。 */
-    @Suppress("UNUSED_PARAMETER")
-    private fun loginSummary(
-        account: Account,
-        appStatus: TokenValidity,
-        alipayStatus: TokenValidity
-    ): String {
-        val hasApp = account.hasAppToken()
-        if (!hasApp) return "未登录"
-        if (!isChecked(appStatus)) return "已登录"
-        return "登录" + appStatus.label
-    }
-
-    private fun usageFrom(
-        scoreJson: JSONObject?,
-        estimate: WaterEstimate = WaterEstimate()
-    ): WaterUsageUiState {
-        if (scoreJson == null || scoreJson.optInt("code", -999) != 0) {
-            return WaterUsageUiState(showWaterEstimate = estimate.visible)
-        }
-        val records = scoreJson.optJSONArray("data")
-            ?: return WaterUsageUiState(showWaterEstimate = estimate.visible)
-        val now = Calendar.getInstance()
-        val today = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        var todaySpend = 0
-        var monthSpend = 0
-        var yearSpend = 0
-        for (index in 0 until records.length()) {
-            val record = records.optJSONObject(index) ?: continue
-            val time = record.optLong("ctime", 0L)
-            if (time <= 0L) continue
-            val data = record.optJSONObject("data")
-            val amount = readSpentScore(record, data)
-            if (amount <= 0 || !isConsumption(record, data)) continue
-            if (time >= today) todaySpend += amount
-            val recordDate = Calendar.getInstance().apply { timeInMillis = time }
-            if (recordDate.get(Calendar.YEAR) == now.get(Calendar.YEAR)) {
-                yearSpend += amount
-                if (recordDate.get(Calendar.MONTH) == now.get(Calendar.MONTH)) monthSpend += amount
-            }
-        }
-        return WaterUsageUiState(
-            todayCostText = moneyText(todaySpend),
-            monthCostText = moneyText(monthSpend),
-            yearCostText = moneyText(yearSpend),
-            todayWaterText = estimate.waterText(todaySpend),
-            monthWaterText = estimate.waterText(monthSpend),
-            yearWaterText = estimate.waterText(yearSpend),
-            showWaterEstimate = estimate.visible
-        )
-    }
-
-    private fun readSpentScore(record: JSONObject, data: JSONObject?): Int {
-        val keys = arrayOf("spend", "score", "changeScore", "change_score", "amount", "value", "num", "points")
-        for (key in keys) if (record.has(key)) return kotlin.math.abs(record.optInt(key, 0))
-        if (data != null) for (key in keys) if (data.has(key)) return kotlin.math.abs(data.optInt(key, 0))
-        return 0
-    }
-
-    private fun isConsumption(record: JSONObject, data: JSONObject?): Boolean {
-        return record.optInt("type", data?.optInt("type", Int.MIN_VALUE) ?: Int.MIN_VALUE) == 107
-    }
-
-    private fun moneyText(score: Int): String = "¥${String.format(Locale.CHINA, "%.2f", score / 1000.0)}"
 
     fun accountsFrom(
         accounts: List<Account>,
         currentPhone: String?,
         loginStatus: (Account, Boolean) -> TokenValidity = { _, _ -> TokenValidity.UNCHECKED }
-    ): List<DashboardAccountUiState> =
-        accounts.map { account ->
-            val summary = loginSummary(account, loginStatus(account, true), loginStatus(account, false))
-            DashboardAccountUiState(
-                phone = account.phone.orEmpty(),
-                title = account.name?.takeIf { it.isNotBlank() } ?: account.phone?.takeIf { it.isNotBlank() } ?: "未命名账号",
-                subtitle = summary,
-                tokenSummary = summary,
-                deviceSummary = if (account.hasDevices()) "${account.rememberedDevices().size} 台设备" else "暂无设备",
-                isCurrent = account.phone == currentPhone
+    ): List<DashboardAccountUiState> {
+        val accountItems = JSONArray()
+        for (account in accounts) {
+            accountItems.put(
+                JSONObject()
+                    .put("account", account.stateJson())
+                    .put("phoneNull", account.phone == null)
+                    .put("appStatus", loginStatus(account, true).name)
+                    .put("alipayStatus", loginStatus(account, false).name)
             )
         }
+        val input = JSONObject()
+            .put("accounts", accountItems)
+            .put("currentPhone", currentPhone ?: JSONObject.NULL)
+        val arr = JSONArray(RustCore.dashboardAccountsFrom(input.toString()))
+        val out = ArrayList<DashboardAccountUiState>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                DashboardAccountUiState(
+                    phone = o.optString("phone", ""),
+                    title = o.optString("title", ""),
+                    subtitle = o.optString("subtitle", ""),
+                    tokenSummary = o.optString("tokenSummary", ""),
+                    deviceSummary = o.optString("deviceSummary", ""),
+                    isCurrent = o.optBoolean("isCurrent", false)
+                )
+            )
+        }
+        return out
+    }
+
+    private fun WaterUsageUiState.toJson(): JSONObject = JSONObject()
+        .put("todayCostText", todayCostText)
+        .put("monthCostText", monthCostText)
+        .put("yearCostText", yearCostText)
+        .put("todayWaterText", todayWaterText)
+        .put("monthWaterText", monthWaterText)
+        .put("yearWaterText", yearWaterText)
+        .put("showWaterEstimate", showWaterEstimate)
+        .put("syncNote", syncNote)
 }
