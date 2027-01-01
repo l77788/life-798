@@ -11,6 +11,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import org.json.JSONObject
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
@@ -20,28 +21,17 @@ object AutoTasks {
     private const val CATCHUP_REQUEST = 2403
     private const val KEY_CATCHUP_ATTEMPT = "catchup_attempt"
 
-    /**
-     * 整批网络失败后的补跑间隔：+15 分、+30 分、+1 时、+2 时、+4 时，共 5 次。
-     *
-     * 原来的 3 次只覆盖 1 小时：凌晨设备没网（Doze/关 Wi-Fi）时，2 小时都恢复不了，
-     * 补跑全部用完就直接放弃到第二天。拉长到约 8 小时，并配合网络恢复回调立即重试。
-     */
-    private val CATCHUP_DELAYS_MS = longArrayOf(
-        15 * 60_000L, 30 * 60_000L, 60 * 60_000L, 2 * 60 * 60_000L, 4 * 60 * 60_000L
-    )
-
     /** 网络恢复回调（一次性）；进程被杀后由 AlarmManager 的补跑兜底。 */
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var networkArmedAt = 0L
-    /** 刚注册时系统会立刻回报一次「当前已有网络」，这段时间内的回调不算「恢复」。 */
-    private const val NETWORK_ARM_GRACE_MS = 90_000L
 
     private fun prefs(context: Context) = context.getSharedPreferences("auto_tasks", Context.MODE_PRIVATE)
 
     /** 是否还有未完成的补跑计划（用于进程重启后重新挂上网络回调）。 */
     fun hasPendingCatchUp(context: Context) = prefs(context).getInt(KEY_CATCHUP_ATTEMPT, 0) > 0
     fun enabled(context: Context) = prefs(context).getBoolean("enabled", false)
-    fun minute(context: Context) = prefs(context).getInt("minute", 540).coerceIn(0, 1439)
+    fun minute(context: Context) =
+        RustCore.autoTasksClampMinute(prefs(context).getInt("minute", 540))
     fun allowed(context: Context) = context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
     fun configure(context: Context, enabled: Boolean, minute: Int) {
@@ -76,23 +66,28 @@ object AutoTasks {
      * 每排一次计数 +1，超过上限就不再排，避免断网整夜反复唤醒。
      */
     fun scheduleCatchUp(context: Context) {
-        if (!enabled(context)) return
         val attempt = prefs(context).getInt(KEY_CATCHUP_ATTEMPT, 0)
-        if (attempt >= CATCHUP_DELAYS_MS.size) {
-            DiagLog.info("AUTOTASK catch-up exhausted, giving up until next daily run")
-            clearCatchUp(context)
-            return
+        val plan = JSONObject(RustCore.autoTasksCatchUpPlan(enabled(context), attempt))
+        when (plan.optString("action")) {
+            "disabled" -> return
+            "exhausted" -> {
+                DiagLog.info("AUTOTASK catch-up exhausted, giving up until next daily run")
+                clearCatchUp(context)
+                return
+            }
         }
+        val delayMs = plan.getLong("delayMs")
+        val nextAttempt = plan.getInt("nextAttempt")
+        val attemptCount = plan.optInt("attemptCount", 0)
         val alarm = context.getSystemService(AlarmManager::class.java)
         val pending = PendingIntent.getBroadcast(context, CATCHUP_REQUEST, catchUpIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         alarm.cancel(pending)
-        val delayMs = CATCHUP_DELAYS_MS[attempt]
         val mode = scheduleAlarmWithFallback(
             context, alarm, System.currentTimeMillis() + delayMs, pending, "catch-up"
         ) ?: return
-        prefs(context).edit().putInt(KEY_CATCHUP_ATTEMPT, attempt + 1).apply()
-        DiagLog.info("AUTOTASK catch-up " + (attempt + 1) + "/" + CATCHUP_DELAYS_MS.size
+        prefs(context).edit().putInt(KEY_CATCHUP_ATTEMPT, nextAttempt).apply()
+        DiagLog.info("AUTOTASK catch-up " + nextAttempt + "/" + attemptCount
             + " in " + (delayMs / 60_000) + " min (" + mode + ")")
     }
 
@@ -139,7 +134,7 @@ object AutoTasks {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 val elapsed = System.currentTimeMillis() - networkArmedAt
-                if (elapsed < NETWORK_ARM_GRACE_MS) return
+                if (!RustCore.autoTasksNetworkRecoveryAllowed(elapsed)) return
                 DiagLog.info("AUTOTASK network recovered, retrying now")
                 disarmNetworkRecovery(app)
                 try {

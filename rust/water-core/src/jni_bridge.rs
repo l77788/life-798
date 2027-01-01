@@ -3,6 +3,7 @@
 use crate::account_planner;
 use crate::account;
 use crate::app_updates;
+use crate::auto_tasks;
 use crate::auth_redactor;
 use crate::daily_sign_in;
 use crate::dashboard_ui;
@@ -35,6 +36,7 @@ use crate::water_consumption;
 use crate::water_bill_log;
 use crate::water_estimate;
 use crate::water_service;
+use crate::water_control;
 use crate::wallet;
 use crate::widget_palette;
 use crate::widget_text;
@@ -2440,4 +2442,93 @@ pub extern "system" fn Java_com_water_widget_RustCore_nativeDashboardAccountsFro
         return ptr::null_mut();
     };
     jstring_result(&mut env, dashboard_ui::accounts_from(&input_json))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAutoTasksClampMinute(
+    _env: JNIEnv,
+    _this: JObject,
+    value: jint,
+) -> jint {
+    auto_tasks::clamp_minute(value)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAutoTasksNetworkRecoveryAllowed(
+    _env: JNIEnv,
+    _this: JObject,
+    elapsed_millis: jlong,
+) -> jboolean {
+    if auto_tasks::network_recovery_allowed(elapsed_millis) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeAutoTasksCatchUpPlan(
+    mut env: JNIEnv,
+    _this: JObject,
+    enabled: jboolean,
+    attempt: jint,
+) -> jstring {
+    to_jstring(
+        &mut env,
+        auto_tasks::catch_up_plan(enabled != 0, attempt),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterControlCanStop(
+    mut env: JNIEnv,
+    _this: JObject,
+    session_account_key: JString,
+    session_device_id: JString,
+    session_phase: JString,
+    account: JString,
+    device: JString,
+) -> jboolean {
+    let (
+        Some(session_account_key),
+        Some(session_device_id),
+        Some(session_phase),
+        Some(account),
+        Some(device),
+    ) = (
+        read_string(&mut env, &session_account_key),
+        read_string(&mut env, &session_device_id),
+        read_string(&mut env, &session_phase),
+        read_string(&mut env, &account),
+        read_string(&mut env, &device),
+    )
+    else {
+        return 0;
+    };
+    if water_control::can_stop(
+        &session_account_key,
+        &session_device_id,
+        &session_phase,
+        &account,
+        &device,
+    ) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_water_widget_RustCore_nativeWaterControlIsCurrent(
+    _env: JNIEnv,
+    _this: JObject,
+    has_current: jboolean,
+    current_id: jlong,
+    reservation_id: jlong,
+) -> jboolean {
+    if water_control::is_current_reservation(has_current != 0, current_id, reservation_id) {
+        1
+    } else {
+        0
+    }
 }

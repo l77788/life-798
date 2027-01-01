@@ -1206,4 +1206,59 @@ object RustCore {
         ensureLoaded()
         return nativeDashboardAccountsFrom(inputJson)
     }
+
+    private external fun nativeAutoTasksClampMinute(value: Int): Int
+
+    private external fun nativeAutoTasksNetworkRecoveryAllowed(elapsedMillis: Long): Boolean
+
+    private external fun nativeAutoTasksCatchUpPlan(enabled: Boolean, attempt: Int): String
+
+    private external fun nativeWaterControlCanStop(
+        sessionAccountKey: String,
+        sessionDeviceId: String,
+        sessionPhase: String,
+        account: String,
+        device: String
+    ): Boolean
+
+    private external fun nativeWaterControlIsCurrent(
+        hasCurrent: Boolean,
+        currentId: Long,
+        reservationId: Long
+    ): Boolean
+
+    fun autoTasksClampMinute(value: Int): Int {
+        ensureLoaded()
+        return nativeAutoTasksClampMinute(value)
+    }
+
+    fun autoTasksNetworkRecoveryAllowed(elapsedMillis: Long): Boolean {
+        ensureLoaded()
+        return nativeAutoTasksNetworkRecoveryAllowed(elapsedMillis)
+    }
+
+    fun autoTasksCatchUpPlan(enabled: Boolean, attempt: Int): String {
+        ensureLoaded()
+        return nativeAutoTasksCatchUpPlan(enabled, attempt)
+    }
+
+    fun waterControlCanStop(
+        sessionAccountKey: String,
+        sessionDeviceId: String,
+        sessionPhase: String,
+        account: String,
+        device: String
+    ): Boolean {
+        ensureLoaded()
+        return nativeWaterControlCanStop(sessionAccountKey, sessionDeviceId, sessionPhase, account, device)
+    }
+
+    fun waterControlIsCurrent(currentReservationId: Long?, reservationId: Long): Boolean {
+        ensureLoaded()
+        return nativeWaterControlIsCurrent(
+            currentReservationId != null,
+            currentReservationId ?: 0L,
+            reservationId
+        )
+    }
 }

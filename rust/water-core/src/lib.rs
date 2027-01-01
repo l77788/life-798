@@ -6,6 +6,8 @@
 pub mod account_planner;
 pub mod account;
 pub mod app_updates;
+pub mod auto_tasks;
+pub mod water_control;
 pub mod auth_redactor;
 pub mod crypto;
 pub mod daily_sign_in;

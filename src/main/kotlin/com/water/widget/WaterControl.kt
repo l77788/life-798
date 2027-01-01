@@ -15,7 +15,7 @@ data class WaterControlSession(
     val phase: WaterControlPhase
 ) {
     fun canStop(account: String, device: String) =
-        accountKey == account && deviceId == device && phase == WaterControlPhase.RUNNING
+        RustCore.waterControlCanStop(accountKey, deviceId, phase.name, account, device)
 }
 
 object WaterControl {
@@ -27,9 +27,15 @@ object WaterControl {
         mutableState.value = WaterControlSession(id, account, device, WaterControlPhase.STARTING)
     }
     @JvmStatic fun setPhase(id: Long, phase: WaterControlPhase) {
-        mutableState.update { if (it?.reservationId == id) it.copy(phase = phase) else it }
+        mutableState.update {
+            if (it != null && RustCore.waterControlIsCurrent(it.reservationId, id)) {
+                it.copy(phase = phase)
+            } else it
+        }
     }
     @JvmStatic fun clear(id: Long) {
-        mutableState.update { if (it?.reservationId == id) null else it }
+        mutableState.update {
+            if (it != null && RustCore.waterControlIsCurrent(it.reservationId, id)) null else it
+        }
     }
 }
