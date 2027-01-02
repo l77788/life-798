@@ -49,6 +49,36 @@ class AppUpdatesTest {
         assertNull(ReleaseVersion.parse("5.6.2-personal.5-../../etc"))
     }
 
+    @Test fun newestCarriesDirectApkDownloadUrlSizeAndDigest() {
+        val tag = "v5.6.2-personal.10"
+        val url = "https://github.com/l77788/life-798/releases/download/$tag/WaterWidget-$tag-release.apk"
+        val sha = "ab".repeat(32)
+        val asset = JSONObject()
+            .put("name", "WaterWidget-$tag-release.apk")
+            .put("size", 20_000_000)
+            .put("state", "uploaded")
+            .put("browser_download_url", url)
+            .put("digest", "sha256:$sha")
+        val releases = JSONArray().put(
+            JSONObject().put("tag_name", tag).put("prerelease", true).put("draft", false)
+                .put("assets", JSONArray().put(asset))
+        )
+        val release = AppUpdates.newest(releases, true)!!
+        assertEquals(url, release.downloadUrl)
+        assertEquals(20_000_000L, release.apkSize)
+        assertEquals(sha, release.apkSha256)
+    }
+
+    @Test fun releaseWithoutAssetUrlFallsBackToStandardGithubAssetUrl() {
+        val tag = "v5.6.2-personal.10"
+        val release = AppUpdates.newest(JSONArray().put(release(tag, true)), true)!!
+        assertEquals(
+            "https://github.com/l77788/life-798/releases/download/$tag/WaterWidget-$tag-release.apk",
+            release.downloadUrl
+        )
+        assertNull(release.apkSha256)
+    }
+
     @Test fun autoCheckPolicyHandlesIntervalsDisabledStateAndClockRollback() {
         assertFalse(AppUpdates.shouldCheck(UpdatePolicy.OFF, 100, 0))
         assertTrue(AppUpdates.shouldCheck(UpdatePolicy.DAILY, 100, 0))

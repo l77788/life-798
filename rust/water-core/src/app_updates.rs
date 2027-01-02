@@ -150,11 +150,12 @@ fn opt_string(obj: &Map<String, Value>, key: &str) -> String {
 }
 
 /// Mirrors `AppUpdates.newest`: skips drafts, unsupported tags, unready APK
-/// assets and (unless opted in) pre-releases, then returns the highest version.
+/// assets and (unless opted in) pre-releases, then returns the highest version
+/// together with the direct download URL / size / digest of its release APK.
 pub fn newest(releases_json: &str, include_prereleases: bool) -> Option<String> {
     let value: Value = serde_json::from_str(releases_json).ok()?;
     let releases = value.as_array()?;
-    let mut best: Option<(ReleaseVersion, String, String, bool)> = None;
+    let mut best: Option<(ReleaseVersion, String, String, bool, String, i64, String)> = None;
     for item in releases {
         let Some(obj) = item.as_object() else {
             continue;
@@ -174,33 +175,39 @@ pub fn newest(releases_json: &str, include_prereleases: bool) -> Option<String> 
             continue;
         };
         let expected_name = format!("WaterWidget-{tag}-release.apk");
-        let ready = assets.iter().any(|asset| {
-            let Some(asset) = asset.as_object() else {
-                return false;
+        let ready_asset = assets.iter().find_map(|asset| {
+            let asset = asset.as_object()?;
+            if opt_string(asset, "name") != expected_name {
+                return None;
+            }
+            let size = asset.get("size").map(value_to_i64).unwrap_or(0);
+            if size <= 0 {
+                return None;
+            }
+            let state = match asset.get("state") {
+                Some(Value::String(s)) => s.as_str(),
+                _ => "uploaded",
             };
-            opt_string(asset, "name") == expected_name
-                && asset.get("size").map(value_to_i64).unwrap_or(0) > 0
-                && {
-                    let state = match asset.get("state") {
-                        Some(Value::String(s)) => s.clone(),
-                        _ => "uploaded".to_string(),
-                    };
-                    state == "uploaded"
-                }
+            if state != "uploaded" {
+                return None;
+            }
+            let url = opt_string(asset, "browser_download_url");
+            let digest = opt_string(asset, "digest");
+            Some((url, size, digest))
         });
-        if !ready {
+        let Some((apk_url, apk_size, apk_digest)) = ready_asset else {
             continue;
-        }
+        };
         let notes: String = opt_string(obj, "body").chars().take(8000).collect();
         let replace = match &best {
             None => true,
-            Some((current, _, _, _)) => version > *current,
+            Some((current, _, _, _, _, _, _)) => version > *current,
         };
         if replace {
-            best = Some((version, tag, notes, preview));
+            best = Some((version, tag, notes, preview, apk_url, apk_size, apk_digest));
         }
     }
-    best.map(|(version, tag, notes, prerelease)| {
+    best.map(|(version, tag, notes, prerelease, apk_url, apk_size, apk_digest)| {
         json!({
             "tag": tag,
             "version": {
@@ -212,6 +219,9 @@ pub fn newest(releases_json: &str, include_prereleases: bool) -> Option<String> 
             },
             "notes": notes,
             "prerelease": prerelease,
+            "apkUrl": apk_url,
+            "apkSize": apk_size,
+            "apkDigest": apk_digest,
         })
         .to_string()
     })
@@ -349,7 +359,13 @@ mod tests {
             "prerelease": false,
             "draft": false,
             "body": "说明",
-            "assets": [{"name": "WaterWidget-v5.5.0-release.apk", "size": 10, "state": "uploaded"}],
+            "assets": [{
+                "name": "WaterWidget-v5.5.0-release.apk",
+                "size": 10,
+                "state": "uploaded",
+                "browser_download_url": "https://github.com/l77788/life-798/releases/download/v5.5.0/WaterWidget-v5.5.0-release.apk",
+                "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            }],
         })];
         let raw = newest(&Value::Array(tags).to_string(), false).unwrap();
         let obj: Value = serde_json::from_str(&raw).unwrap();
@@ -357,6 +373,15 @@ mod tests {
         assert_eq!("说明", obj["notes"]);
         assert_eq!(false, obj["prerelease"]);
         assert_eq!(5, obj["version"]["major"]);
+        assert_eq!(
+            "https://github.com/l77788/life-798/releases/download/v5.5.0/WaterWidget-v5.5.0-release.apk",
+            obj["apkUrl"]
+        );
+        assert_eq!(10, obj["apkSize"]);
+        assert_eq!(
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            obj["apkDigest"]
+        );
         let parsed = parse_version_json("v5.5.0").unwrap();
         assert_eq!(
             Some(0),

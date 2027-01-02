@@ -106,8 +106,8 @@ android {
         applicationId = "com.l77788.waterwidget"
         minSdk = 33
         targetSdk = 35
-        versionCode = 40
-        versionName = "5.6.2-personal.9"
+        versionCode = 41
+        versionName = "5.6.2-personal.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

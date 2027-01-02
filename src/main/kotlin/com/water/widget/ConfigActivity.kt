@@ -154,9 +154,24 @@ class ConfigActivity : ComponentActivity() {
                         }
                     )
                 }
-                if (showUpdateResult) {
+                // 手动检查和自动发现的新版本共用一个弹窗：应用内直接下载 APK、显示进度并拉起系统安装。
+                val autoUpdateRelease = update.available?.takeIf { it.tag != dismissedTag }
+                if (showUpdateResult || autoUpdateRelease != null) {
                     AppUpdateResultDialog(
                         state = update,
+                        onDownload = { updates.download() },
+                        onInstall = { file ->
+                            try {
+                                val launched = AppUpdateInstaller.install(this, file)
+                                if (launched) {
+                                    toast("已打开系统安装器，请按提示完成更新")
+                                } else {
+                                    toast("请允许「安装未知应用」后返回，再点「立即安装」")
+                                }
+                            } catch (error: Exception) {
+                                toast("无法启动系统安装程序：${error.message ?: "未知错误"}")
+                            }
+                        },
                         onOpenRelease = { url ->
                             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                             catch (_: RuntimeException) { toast("没有可打开网页的应用") }
@@ -166,19 +181,6 @@ class ConfigActivity : ComponentActivity() {
                             showUpdateResult = false
                         }
                     )
-                }
-                if (!showUpdateResult) update.available?.takeIf { it.tag != dismissedTag }?.let { release ->
-                    AlertDialog(onDismissRequest = { dismissedTag = release.tag },
-            title = { Text("发现新版本 ${release.tag}") },
-                        text = { Text(release.notes.take(1500).ifBlank { "查看 GitHub 发布说明后自行选择安装。" }) },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                dismissedTag = release.tag
-                                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.url))) }
-                                catch (_: RuntimeException) { toast("没有可打开网页的应用") }
-                            }) { Text("查看发布页") }
-                        },
-                        dismissButton = { TextButton(onClick = { dismissedTag = release.tag }) { Text("稍后") } })
                 }
             }
         }

@@ -2,4 +2,6 @@
 <paths>
     <!-- 诊断日志导出包放在 cacheDir/diag/ 下，通过 FileProvider 分享 -->
     <cache-path name="diag" path="diag/" />
+    <!-- 应用内更新下载的安装包放在 cacheDir/updates/ 下，通过 FileProvider 交给系统安装器 -->
+    <cache-path name="updates" path="updates/" />
 </paths>
