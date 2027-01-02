@@ -1,5 +1,7 @@
 package com.water.widget.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,11 +44,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.water.widget.AppThemeMode
+import com.water.widget.AppVisualTheme
 import com.water.widget.R
 import com.water.widget.WidgetPalette
 import com.water.widget.WidgetStyle
@@ -54,13 +61,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * 外观设置页：显示模式 + 桌面小部件的透明度与配色。
+ * 外观设置页：界面主题风格 + 桌面小部件的透明度与配色。
  * 拖动过程只改本地草稿驱动预览，松手才落盘并刷新桌面，避免拖动中狂发广播。
  */
 @Composable
 fun AppearanceScreen(
-    mode: AppThemeMode,
-    onModeSelect: (AppThemeMode) -> Unit,
+    theme: AppVisualTheme,
+    onThemeSelect: (AppVisualTheme) -> Unit,
     style: WidgetStyle,
     onStyleChange: (WidgetStyle) -> Unit
 ) {
@@ -80,23 +87,16 @@ fun AppearanceScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("外观设置", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Text("应用的显示模式，以及桌面小部件的透明度与配色。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("选择《孤独摇滚》主题风格，并自定义桌面小部件的透明度与配色。", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        SectionCard("显示模式") {
-            AppThemeMode.entries.forEach { item ->
-                val selected = item == mode
-                Surface(
-                    onClick = { onModeSelect(item) },
-                    shape = RoundedCornerShape(15.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.label, modifier = Modifier.weight(1f), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                        if (selected) Icon(Icons.Default.Check, contentDescription = "已选中", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
+        SectionCard("主题风格", "两套《孤独摇滚》液态玻璃主题共用同一应用，点选即切换并记住你的选择。") {
+            AppVisualTheme.entries.forEach { item ->
+                ThemeOptionCard(
+                    theme = item,
+                    selected = item == theme,
+                    onClick = { onThemeSelect(item) }
+                )
             }
         }
 
@@ -122,6 +122,114 @@ fun AppearanceScreen(
         }
     }
 }
+}
+
+/** 主题选择卡片：内置缩小版壁纸与玻璃 Dock 预览，一眼区分明亮 / 暗色。 */
+@Composable
+private fun ThemeOptionCard(
+    theme: AppVisualTheme,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val sunny = !theme.isDark
+    val shape = RoundedCornerShape(18.dp)
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = if (selected) {
+            colors.primary.copy(alpha = if (sunny) 0.13f else 0.20f)
+        } else {
+            colors.surfaceVariant.copy(alpha = if (sunny) 0.72f else 0.55f)
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) colors.primary.copy(alpha = 0.75f) else colors.outlineVariant.copy(alpha = 0.65f)
+        ),
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth().semantics {
+            role = Role.RadioButton
+            this.selected = selected
+        }
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 88.dp, height = 62.dp)
+                    .clip(RoundedCornerShape(16.dp))
+            ) {
+                Image(
+                    painter = painterResource(if (sunny) R.drawable.bocchi_bg_light else R.drawable.bocchi_bg),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(
+                            if (sunny) listOf(Color.Transparent, Color(0x33FF8FC0))
+                            else listOf(Color.Transparent, Color(0x99070912))
+                        )
+                    )
+                )
+                // 迷你的悬浮玻璃 Dock：亮色是奶白玻璃，暗色是深夜玻璃。
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 7.dp)
+                        .fillMaxWidth(0.68f)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (sunny) Color(0xCCFFFFFF) else Color(0x99101324))
+                        .border(
+                            1.dp,
+                            Color.White.copy(alpha = if (sunny) 0.80f else 0.26f),
+                            RoundedCornerShape(9.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(Color(0xFFFF5CA8), Color(0xFF9B5CFF), Color(0xFF4CD7FF)).forEach { dot ->
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+                        }
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = theme.label,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = theme.tagline,
+                    fontSize = 12.sp,
+                    color = colors.onSurfaceVariant
+                )
+                Text(
+                    text = if (sunny) "明亮系 · 粉彩柔光 + 奶白玻璃" else "暗色系 · 舞台霓虹 + 通透玻璃",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.primary
+                )
+            }
+            if (selected) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = "已选中",
+                    tint = colors.primary,
+                    modifier = Modifier.padding(start = 6.dp).size(20.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable

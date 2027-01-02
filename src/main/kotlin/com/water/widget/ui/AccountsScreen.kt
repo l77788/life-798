@@ -188,8 +188,8 @@ private fun AccountCard(
     var showManualActions by remember { mutableStateOf(false) }
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        tint = if (account.current) Color(0x66FF5CA8) else LiquidGlassDefaults.CardTint,
-        fallbackTint = if (account.current) Color(0xE61B1428) else LiquidGlassDefaults.FallbackTint,
+        tint = if (account.current) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else null,
+        fallbackTint = if (account.current) MaterialTheme.colorScheme.primaryContainer else null,
         blurRadius = 14.dp,
         refractionHeight = 12.dp,
         refractionAmount = 22.dp

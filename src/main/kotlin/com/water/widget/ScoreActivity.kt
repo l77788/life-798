@@ -171,7 +171,7 @@ class ScoreActivity : ComponentActivity() {
 
     private fun render() {
         setContent {
-            WaterTheme(mode = ThemeSettings.mode(this)) {
+            WaterTheme(theme = ThemeSettings.theme(this)) {
                 val refreshing = states.any {
                     (!it.isReady && it.message == "正在刷新积分...") || it.billLoading
                 }

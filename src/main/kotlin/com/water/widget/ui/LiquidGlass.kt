@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -25,9 +26,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -35,38 +36,76 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
+import com.water.widget.AppVisualTheme
 import com.water.widget.R
 
 /**
- * Liquid Glass tokens on top of the Bocchi live-house palette.
+ * Per-theme material tokens for the backdrop glass pipeline.
  *
- * The tint values are deliberately translucent (35%–50%): the vibrancy + blur + lens effects of
- * [GlassSurface] need to show through, otherwise the glass turns into a flat dark card again.
+ * Dark theme keeps translucent night-blue slabs; light theme switches to milky white glass with a
+ * stronger top sheen and a soft rose dock shadow, while the same vibrancy / blur / lens effects
+ * stay active. [GlassSurface] resolves its defaults from [LocalLiquidGlassPalette] so one
+ * composable works for both themes.
  */
-object LiquidGlassDefaults {
-    val CardShape: Shape = RoundedCornerShape(22.dp)
-    val CardTint: Color = Color(0x73101224)
-    val QuietTint: Color = Color(0x59101224)
-    val DockTint: Color = Color(0x59101324)
-    val FallbackTint: Color = Color(0xE6101322)
-    val FallbackQuietTint: Color = Color(0xD9101322)
-    val BorderTint: Color = Color.White.copy(alpha = 0.10f)
+@Immutable
+data class LiquidGlassPalette(
+    val cardTint: Color,
+    val dockTint: Color,
+    val fallbackTint: Color,
+    val borderTint: Color,
+    val sheenStops: List<Pair<Float, Color>>,
+    val dockShadow: Color,
+    val dockTopSheen: Color,
+    val dockMidSheen: Color,
+    val dockBottomGlow: Color,
+    val pillShadow: Color
+)
 
-    /** Top-down specular sheen drawn on the glass surface to give the slab some thickness. */
-    val SheenStops: Array<Pair<Float, Color>> = arrayOf(
+internal val DarkLiquidGlassPalette = LiquidGlassPalette(
+    cardTint = Color(0x73101224),
+    dockTint = Color(0x59101324),
+    fallbackTint = Color(0xE6101322),
+    borderTint = Color.White.copy(alpha = 0.10f),
+    sheenStops = listOf(
         0f to Color.White.copy(alpha = 0.16f),
         0.22f to Color.White.copy(alpha = 0.04f),
         0.55f to Color.Transparent,
         1f to Color.Transparent
-    )
-}
+    ),
+    dockShadow = Color(0xAA05060F),
+    dockTopSheen = Color.White.copy(alpha = 0.22f),
+    dockMidSheen = Color.White.copy(alpha = 0.05f),
+    dockBottomGlow = Color(0x40FF5CA8),
+    pillShadow = Color(0x66FF5CA8)
+)
+
+internal val LightLiquidGlassPalette = LiquidGlassPalette(
+    // Milky pastel glass: just enough white to keep dark plum text crisp over the bright art.
+    cardTint = Color(0xA6FFFFFF),
+    dockTint = Color(0xC2FFFFFF),
+    fallbackTint = Color(0xF2FFFFFF),
+    borderTint = Color.White.copy(alpha = 0.72f),
+    sheenStops = listOf(
+        0f to Color.White.copy(alpha = 0.62f),
+        0.24f to Color.White.copy(alpha = 0.14f),
+        0.58f to Color.Transparent,
+        1f to Color.Transparent
+    ),
+    dockShadow = Color(0x40C2478E),
+    dockTopSheen = Color.White.copy(alpha = 0.65f),
+    dockMidSheen = Color.White.copy(alpha = 0.10f),
+    dockBottomGlow = Color(0x33FF8FC0),
+    pillShadow = Color(0x55FF5CA8)
+)
+
+val LocalLiquidGlassPalette = staticCompositionLocalOf { DarkLiquidGlassPalette }
 
 /** The background layer recorded for this screen; null in previews or hosts without a layer. */
 val LocalLiquidBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /**
- * Full-screen host for secondary screens: records the live-house wallpaper as the backdrop and
- * exposes it through [LocalLiquidBackdrop], so any [GlassSurface] inside becomes real glass.
+ * Full-screen host for secondary screens: records the active theme's wallpaper as the backdrop
+ * and exposes it through [LocalLiquidBackdrop], so any [GlassSurface] inside becomes real glass.
  */
 @Composable
 fun LiquidScaffold(
@@ -74,7 +113,7 @@ fun LiquidScaffold(
     content: @Composable BoxScope.() -> Unit
 ) {
     val backdrop = rememberLayerBackdrop()
-    Box(modifier = modifier.fillMaxSize().background(Color(0xFF070912))) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LiquidWallpaper(
             modifier = Modifier
                 .matchParentSize()
@@ -87,52 +126,63 @@ fun LiquidScaffold(
 }
 
 /**
- * The wall behind the glass: the Bocchi live-house illustration, stage glow bokeh, and the
- * readability scrim. Put it inside `Modifier.layerBackdrop(...)` to make it sampleable.
+ * The wall behind the glass: the Bocchi illustration, stage glow bokeh, and the readability
+ * scrim. Dark theme uses the night live-house crop; bright theme uses the pastel daytime crop.
+ * Put it inside `Modifier.layerBackdrop(...)` to make it sampleable.
  */
 @Composable
 fun LiquidWallpaper(modifier: Modifier = Modifier) {
+    val dark = LocalWaterVisualTheme.current.isDark
     Box(modifier = modifier) {
         Image(
-            painter = painterResource(R.drawable.bocchi_bg),
+            painter = painterResource(if (dark) R.drawable.bocchi_bg else R.drawable.bocchi_bg_light),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize()
         )
         // Soft stage lighting: pink from the upper right, cyan from the left. These give the
         // glass slabs something vivid to blur and refract beyond the wallpaper itself.
+        val pinkGlow = if (dark) {
+            listOf(Color(0x70FF5CA8), Color(0x2E9B5CFF), Color.Transparent)
+        } else {
+            listOf(Color(0x66FF9CC8), Color(0x24FFD1E4), Color.Transparent)
+        }
+        val cyanGlow = if (dark) {
+            listOf(Color(0x664CD7FF), Color(0x229B5CFF), Color.Transparent)
+        } else {
+            listOf(Color(0x554CD7FF), Color(0x22B38CFF), Color.Transparent)
+        }
         Box(
             Modifier
                 .matchParentSize()
                 .drawBehind {
                     drawRect(
                         Brush.radialGradient(
-                            colors = listOf(Color(0x70FF5CA8), Color(0x2E9B5CFF), Color.Transparent),
+                            colors = pinkGlow,
                             center = Offset(size.width * 0.86f, size.height * 0.10f),
                             radius = size.width * 1.05f
                         )
                     )
                     drawRect(
                         Brush.radialGradient(
-                            colors = listOf(Color(0x664CD7FF), Color(0x229B5CFF), Color.Transparent),
+                            colors = cyanGlow,
                             center = Offset(size.width * 0.04f, size.height * 0.58f),
                             radius = size.width * 1.0f
                         )
                     )
                 }
         )
+        val scrim = if (dark) {
+            listOf(Color(0x26070912), Color(0x4D070912), Color(0xA6070912))
+        } else {
+            // Bright theme: only a whisper of white at the top and a soft rose veil at the bottom
+            // so the dock and bottom text keep contrast without dimming the pastel illustration.
+            listOf(Color(0x1AFFFFFF), Color(0x00FFFFFF), Color(0x4DFFC8E0))
+        }
         Box(
             Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0x26070912),
-                            Color(0x4D070912),
-                            Color(0xA6070912)
-                        )
-                    )
-                )
+                .background(Brush.verticalGradient(scrim))
         )
     }
 }
@@ -141,9 +191,9 @@ fun LiquidWallpaper(modifier: Modifier = Modifier) {
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = LiquidGlassDefaults.CardShape,
-    tint: Color = LiquidGlassDefaults.CardTint,
-    fallbackTint: Color = LiquidGlassDefaults.FallbackTint,
+    shape: Shape = RoundedCornerShape(22.dp),
+    tint: Color? = null,
+    fallbackTint: Color? = null,
     blurRadius: Dp = 10.dp,
     refractionHeight: Dp = 8.dp,
     refractionAmount: Dp = 14.dp,
@@ -159,6 +209,9 @@ fun GlassSurface(
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val palette = LocalLiquidGlassPalette.current
+    val surfaceTint = tint ?: palette.cardTint
+    val fallbackSurface = fallbackTint ?: palette.fallbackTint
     if (backdrop == null) {
         // Previews and hosts without a recorded backdrop keep the static glass fallback.
         val fallbackModifier = if (onClick != null) {
@@ -169,9 +222,9 @@ fun GlassSurface(
         Surface(
             modifier = fallbackModifier,
             shape = shape,
-            color = fallbackTint,
+            color = fallbackSurface,
             contentColor = contentColor,
-            border = BorderStroke(1.dp, LiquidGlassDefaults.BorderTint),
+            border = BorderStroke(1.dp, palette.borderTint),
             tonalElevation = 0.dp
         ) {
             Box(content = content)
@@ -198,11 +251,11 @@ fun GlassSurface(
             shadow = { shadow },
             innerShadow = { innerShadow },
             onDrawSurface = {
-                drawRect(tint)
+                drawRect(surfaceTint)
                 if (sheen) {
                     drawRect(
                         brush = Brush.verticalGradient(
-                            colorStops = LiquidGlassDefaults.SheenStops,
+                            colorStops = palette.sheenStops.toTypedArray(),
                             startY = 0f,
                             endY = size.height
                         )

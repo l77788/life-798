@@ -40,7 +40,7 @@ class AccountsActivity : ComponentActivity() {
         UI.applySystemBarAppearance(this, ThemeSettings.isDark(this))
         refresh()
         setContent {
-            WaterTheme(mode = ThemeSettings.mode(this)) {
+            WaterTheme(theme = ThemeSettings.theme(this)) {
                 val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                     if (it.resultCode == RESULT_OK) toast("登录已保存；同一手机号的两项状态会显示在同一账户中")
                     refresh()

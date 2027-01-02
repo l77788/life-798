@@ -72,7 +72,7 @@ class DeviceAddActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         UI.applySystemBarAppearance(this, ThemeSettings.isDark(this))
         setContent {
-            WaterTheme(mode = ThemeSettings.mode(this)) {
+            WaterTheme(theme = ThemeSettings.theme(this)) {
                 DeviceAddScreen(
                     deviceId = deviceId,
                     lookupInfo = lookupInfo,
@@ -452,8 +452,8 @@ private fun DeviceAddHero() {
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        tint = Color(0x66FF5CA8),
-        fallbackTint = Color(0xE62A1530),
+        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+        fallbackTint = MaterialTheme.colorScheme.primaryContainer,
         blurRadius = 12.dp,
         refractionHeight = 10.dp,
         refractionAmount = 20.dp

@@ -47,7 +47,7 @@ class LoginActivity : ComponentActivity() {
 
     private fun render() {
         setContent {
-            WaterTheme(mode = ThemeSettings.mode(this)) {
+            WaterTheme(theme = ThemeSettings.theme(this)) {
                 LoginScreen(
                     state = LoginUiStateFactory.from(platform, captchaBitmap != null, smsSent, phone, graphCode, smsCode),
                     phone = phone,

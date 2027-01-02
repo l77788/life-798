@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import com.alipay.sdk.app.PayTask
 import com.water.widget.ui.PullRefreshOffsetContent
 import com.water.widget.ui.GlassSurface
-import com.water.widget.ui.LiquidGlassDefaults
 import com.water.widget.ui.LiquidScaffold
 import com.water.widget.ui.WaterPullRefresh
 import com.water.widget.ui.WaterShapeTokens
@@ -487,7 +486,7 @@ class WalletActivity : ComponentActivity() {
 
     private fun render() {
         setContent {
-            WaterTheme(mode = ThemeSettings.mode(this)) {
+            WaterTheme(theme = ThemeSettings.theme(this)) {
                 WalletScreen(
                     state = state,
                     onBack = ::finish,
@@ -907,8 +906,8 @@ private fun WalletCard(
             this.selected = selected
             role = Role.RadioButton
         },
-        tint = if (selected) Color(0x66FF5CA8) else LiquidGlassDefaults.CardTint,
-        fallbackTint = if (selected) Color(0xE61B1428) else LiquidGlassDefaults.FallbackTint,
+        tint = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.26f) else null,
+        fallbackTint = if (selected) MaterialTheme.colorScheme.primaryContainer else null,
         blurRadius = 10.dp,
         refractionHeight = 10.dp,
         refractionAmount = 16.dp
@@ -943,8 +942,8 @@ private fun ProductCard(
             this.selected = selected
             role = Role.RadioButton
         },
-        tint = if (selected) Color(0x664CD7FF) else LiquidGlassDefaults.CardTint,
-        fallbackTint = if (selected) Color(0xE6122636) else LiquidGlassDefaults.FallbackTint,
+        tint = if (selected) MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f) else null,
+        fallbackTint = if (selected) MaterialTheme.colorScheme.secondaryContainer else null,
         blurRadius = 10.dp,
         refractionHeight = 10.dp,
         refractionAmount = 16.dp

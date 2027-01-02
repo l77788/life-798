@@ -63,7 +63,7 @@ class ConfigActivity : ComponentActivity() {
     private var waterUsageLabel by mutableStateOf("")
     private var destroyed = false
     /** 外观设置页可能改了显示模式，回到前台时对不上就重建 */
-    private var appliedMode: AppThemeMode? = null
+    private var appliedTheme: AppVisualTheme? = null
     private var notificationRequestInFlight = false
     private val requestNotifications = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -84,9 +84,9 @@ class ConfigActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         UI.applySystemBarAppearance(this, ThemeSettings.isDark(this))
         AppNotifications.ensureChannels(this)
-        appliedMode = ThemeSettings.mode(this)
+        appliedTheme = ThemeSettings.theme(this)
         setContent {
-            WaterTheme(mode = ThemeSettings.mode(this)) {
+            WaterTheme(theme = ThemeSettings.theme(this)) {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 val update by updates.state.collectAsStateWithLifecycle()
                 // Manual checks always surface their result (new version, up-to-date or error),
@@ -104,7 +104,7 @@ class ConfigActivity : ComponentActivity() {
                     state = state,
                     onLogin = { startActivity(Intent(this, LoginActivity::class.java)) },
                     onAccounts = { startActivity(Intent(this, AccountsActivity::class.java)) },
-                    themeMode = ThemeSettings.mode(this),
+                    theme = ThemeSettings.theme(this),
                     onAppearance = { startActivity(Intent(this, AppearanceActivity::class.java)) },
                     onRunTasks = { runWithNotificationPermission(::runTasksInHome) },
                     onStopTasks = { TaskForegroundService.stop(this) },
@@ -212,7 +212,9 @@ class ConfigActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (ThemeSettings.mode(this) != appliedMode) {
+        if (ThemeSettings.theme(this) != appliedTheme) {
+            appliedTheme = ThemeSettings.theme(this)
+            UI.applySystemBarAppearance(this, ThemeSettings.isDark(this))
             recreate()
             return
         }

@@ -186,17 +186,17 @@ private fun ScoreSummaryCard(accountCount: Int, readyAccountCount: Int, totalAva
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
         shape = WaterShapeTokens.prominent,
-        tint = Color(0x66FF5CA8),
-        fallbackTint = Color(0xE62A1530),
+        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+        fallbackTint = MaterialTheme.colorScheme.primaryContainer,
         blurRadius = 12.dp,
         refractionHeight = 10.dp,
         refractionAmount = 20.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("积分概览", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text("积分概览", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("已获取可用积分合计", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f))
+                    Text("已获取可用积分合计", fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f))
                     Text(
                         when {
                             readyAccountCount > 0 -> totalAvailableScore.toString()
@@ -205,13 +205,13 @@ private fun ScoreSummaryCard(accountCount: Int, readyAccountCount: Int, totalAva
                         },
                         fontSize = if (readyAccountCount > 0) 30.sp else 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
                 Text(
                     "${readyAccountCount}/${accountCount} 个账号已获取",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.80f)
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.80f)
                 )
             }
         }

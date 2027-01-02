@@ -117,17 +117,26 @@ internal fun UseScoreSettingsRow(accountIdentity: String, hasAppToken: Boolean) 
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
-    ) {
+) {
+    val colors = MaterialTheme.colorScheme
+    val dark = WaterThemeTokens.isDark
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
-                    .background(Brush.linearGradient(listOf(Color(0x55FF5CA8), Color(0x334CD7FF)))),
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                colors.primary.copy(alpha = if (dark) 0.33f else 0.16f),
+                                colors.secondary.copy(alpha = if (dark) 0.20f else 0.14f)
+                            )
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.ToggleOn,
                     contentDescription = null,
-                    tint = Color(0xFFFFD6E8)
+                    tint = colors.primary
                 )
             }
             Column(Modifier.weight(1f).padding(start = 13.dp, end = 8.dp)) {

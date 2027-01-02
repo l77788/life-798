@@ -3,15 +3,30 @@ package com.water.widget
 import android.content.Context
 import android.content.SharedPreferences
 
-/** 用户可选的界面模式。默认跟随系统；修改后由 Activity recreate 立即生效。 */
-enum class AppThemeMode(val storageValue: String, val label: String) {
-    SYSTEM("system", "跟随系统"),
-    LIGHT("light", "浅色"),
-    DARK("dark", "深色");
+/**
+ * 用户可选的界面主题风格，全部页面共用。
+ *
+ * - [LIVEHOUSE]：暗色 live-house 液态玻璃（原「孤独摇滚」暗夜舞台主题）
+ * - [SUNNY]：明亮粉彩液态玻璃（「孤独摇滚」粉彩晴日主题）
+ *
+ * 修改后由宿主 Activity 重建（recreate）立即生效；选择保存在本机。
+ */
+enum class AppVisualTheme(
+    val storageValue: String,
+    val label: String,
+    val tagline: String
+) {
+    SUNNY("sunny", "粉彩晴日", "明亮粉彩 · 晴日波奇"),
+    LIVEHOUSE("livehouse", "暗夜舞台", "暗色 live-house · 液态玻璃");
+
+    val isDark: Boolean get() = this == LIVEHOUSE
 
     companion object {
-        fun fromStorage(value: String?): AppThemeMode =
-            entries.firstOrNull { it.storageValue == value } ?: SYSTEM
+        /** 新安装默认使用明亮系主题；老用户已保存的选择保持不变。 */
+        val DEFAULT: AppVisualTheme = SUNNY
+
+        fun fromStorage(value: String?): AppVisualTheme =
+            entries.firstOrNull { it.storageValue == value } ?: DEFAULT
     }
 }
 
@@ -24,7 +39,7 @@ data class WidgetStyle(
 
 object ThemeSettings {
     private const val PREFS = "appearance_settings"
-    private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_VISUAL_THEME = "visual_theme"
     private const val KEY_WIDGET_OPACITY = "widget_opacity"
     private const val KEY_WIDGET_DEVICE_HUE = "widget_device_hue"
     private const val KEY_WIDGET_TASK_HUE = "widget_task_hue"
@@ -32,21 +47,17 @@ object ThemeSettings {
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun mode(context: Context): AppThemeMode = AppThemeMode.fromStorage(
-        prefs(context).getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.storageValue)
+    /** 当前界面主题风格；尚未选择过的用户默认使用明亮系「粉彩晴日」。 */
+    fun theme(context: Context): AppVisualTheme = AppVisualTheme.fromStorage(
+        prefs(context).getString(KEY_VISUAL_THEME, AppVisualTheme.DEFAULT.storageValue)
     )
 
-    fun setMode(context: Context, mode: AppThemeMode) {
-        prefs(context).edit().putString(KEY_THEME_MODE, mode.storageValue).apply()
+    fun setTheme(context: Context, theme: AppVisualTheme) {
+        prefs(context).edit().putString(KEY_VISUAL_THEME, theme.storageValue).apply()
     }
 
-    fun isDark(context: Context): Boolean = when (mode(context)) {
-        AppThemeMode.SYSTEM -> (context.resources.configuration.uiMode
-            and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        AppThemeMode.LIGHT -> false
-        AppThemeMode.DARK -> true
-    }
+    /** 状态栏 / 导航栏是否使用深色底与浅色图标。 */
+    fun isDark(context: Context): Boolean = theme(context).isDark
 
     fun widgetStyle(context: Context): WidgetStyle = prefs(context).let {
         WidgetStyle(
