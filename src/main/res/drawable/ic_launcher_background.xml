@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 粉 → 紫 → 晴空青：明亮系「粉彩晴日」主题渐变底 -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="2"
+                android:endX="104"
+                android:endY="106"
+                android:startColor="#FFFF8FC0"
+                android:centerColor="#FFB58CFF"
+                android:endColor="#FF5CD6FF" />
+        </aapt:attr>
+    </path>
+    <!-- 舞台光斑与星屑，让非圆形裁剪下也有主题氛围 -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M88,18 m-8,0 a8,8 0,1 1,16,0 a8,8 0,1 1,-16,0" />
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M16,88 m-11,0 a11,11 0,1 1,22,0 a11,11 0,1 1,-22,0" />
+    <path
+        android:fillColor="#4DFFFFFF"
+        android:pathData="M25,21 L27.6,27.4 L34,30 L27.6,32.6 L25,39 L22.4,32.6 L16,30 L22.4,27.4 Z" />
+    <path
+        android:fillColor="#40FFFFFF"
+        android:pathData="M84,76 L86,81 L91,83 L86,85 L84,90 L82,85 L77,83 L82,81 Z" />
+</vector>
