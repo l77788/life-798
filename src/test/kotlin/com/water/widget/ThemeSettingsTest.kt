@@ -8,7 +8,7 @@ import org.junit.Test
 class ThemeSettingsTest {
     @Test fun defaultThemeIsBrightSunny() {
         assertEquals(AppVisualTheme.SUNNY, AppVisualTheme.fromStorage(null))
-        assertEquals("粉彩晴日", AppVisualTheme.DEFAULT.label)
+        assertEquals("暖灯冬日", AppVisualTheme.DEFAULT.label)
         assertFalse(AppVisualTheme.SUNNY.isDark)
         assertTrue(AppVisualTheme.SUNNY.storageValue.isNotBlank())
     }

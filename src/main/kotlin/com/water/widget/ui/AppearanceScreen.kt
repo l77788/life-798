@@ -214,7 +214,7 @@ private fun ThemeOptionCard(
                     color = colors.onSurfaceVariant
                 )
                 Text(
-                    text = if (sunny) "明亮系 · 粉彩柔光 + 奶白玻璃" else "暗色系 · 舞台霓虹 + 通透玻璃",
+                    text = if (sunny) "明亮系 · 暖灯柔光 + 奶油玻璃" else "暗色系 · 舞台霓虹 + 通透玻璃",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = colors.primary

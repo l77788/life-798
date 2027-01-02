@@ -97,44 +97,44 @@ private val LivehouseHeroColors = WaterHeroColors(
 )
 
 // ---------------------------------------------------------------------------------------------
-// Bright pastel theme (new)
+// Bright warm-winter theme: cream / peach glass over the shop-door artwork
 // ---------------------------------------------------------------------------------------------
 
 private val SunnySemanticColors = WaterSemanticColors(
-    waterStrong = Color(0xFF0891B2),
-    danger = Color(0xFFE11D62),
+    waterStrong = Color(0xFF0E86A0),
+    danger = Color(0xFFD93B62),
     onDanger = Color.White,
     surfaceRaised = Color(0xFFFFFFFF),
-    outlineSoft = Color(0xFFEFD7E6),
-    scrim = Color(0x66FFF6FA)
+    outlineSoft = Color(0xFFF1DDD1),
+    scrim = Color(0x66FFF7EE)
 )
 
 private val SunnyBrandColors = WaterBrandColors(
-    heroGradient = listOf(Color(0xFFFF5CA8), Color(0xFF9B5CFF), Color(0xFF4CD7FF)),
-    skyGradient = listOf(Color(0xFFCFF4FF), Color(0xFFE6FAFF)),
-    sakuraGradient = listOf(Color(0xFFFFE6F1), Color(0xFFFFD1E4)),
-    pageGradient = listOf(Color(0xFFFFF6FA), Color(0xFFFFF0F8), Color(0xFFF3F0FF)),
-    star = Color(0xFFC2186A),
-    blush = Color(0xFFFF4F9A),
-    metricPinkContent = Color(0xFF8A1D54),
-    metricSkyContent = Color(0xFF0B5A70),
-    metricValue = Color(0xFF351629)
+    heroGradient = listOf(Color(0xFFFF5C8A), Color(0xFFFF9A62), Color(0xFF58C7F0)),
+    skyGradient = listOf(Color(0xFFD7F2FF), Color(0xFFE9FAFF)),
+    sakuraGradient = listOf(Color(0xFFFFE4EA), Color(0xFFFFD6D8)),
+    pageGradient = listOf(Color(0xFFFFF8EF), Color(0xFFFFF2E6), Color(0xFFFDF3F7)),
+    star = Color(0xFFB52E5E),
+    blush = Color(0xFFFF7D9E),
+    metricPinkContent = Color(0xFF8E2A45),
+    metricSkyContent = Color(0xFF0F5D73),
+    metricValue = Color(0xFF3A2018)
 )
 
 private val SunnyHeroColors = WaterHeroColors(
-    // White → pastel pink veil from the left, fading out before Bocchi on the right.
-    overlayHorizontal = listOf(Color(0xFAFFF9FD), Color(0xE6FFF1F8), Color(0x99FFE4F1), Color(0x00FFF6FB)),
-    overlayVertical = listOf(Color(0x33FFFFFF), Color(0x00FFFFFF), Color(0x33FF9CC8)),
-    title = Color(0xFF351629),
-    subtitle = Color(0xCC351629),
-    accent = Color(0xFFB0175F),
-    actionContainer = Color(0xB3FFFFFF),
-    actionContent = Color(0xFF7A1A4C),
-    actionBorder = listOf(Color.White, Color(0xCCFF8FC0), Color(0x99FF5CA8)),
-    border = listOf(Color(0xE6FFFFFF), Color(0x80FFFFFF), Color(0x99FF8FC0), Color(0x664CD7FF)),
+    // Warm cream → peach veil from the left, fading out before the four girls on the right.
+    overlayHorizontal = listOf(Color(0xFAFFF9F0), Color(0xE6FFF1E2), Color(0x99FFE0D0), Color(0x00FFF6EC)),
+    overlayVertical = listOf(Color(0x33FFFFFF), Color(0x00FFFFFF), Color(0x33FFB38A)),
+    title = Color(0xFF3A2018),
+    subtitle = Color(0xCC3A2018),
+    accent = Color(0xFFB52E5E),
+    actionContainer = Color(0xB3FFF9F2),
+    actionContent = Color(0xFF7A2438),
+    actionBorder = listOf(Color.White, Color(0xCCFFB38A), Color(0x99E55286)),
+    border = listOf(Color(0xE6FFFFFF), Color(0x80FFFFFF), Color(0x99FFA07A), Color(0x6658C7F0)),
     sheenStops = listOf(
-        0f to Color.White.copy(alpha = 0.50f),
-        0.28f to Color.White.copy(alpha = 0.10f),
+        0f to Color.White.copy(alpha = 0.56f),
+        0.28f to Color.White.copy(alpha = 0.12f),
         0.55f to Color.Transparent
     )
 )
@@ -297,35 +297,35 @@ private val LivehouseDarkColors = darkColorScheme(
 )
 
 private val SunnyLightColors = lightColorScheme(
-    primary = Color(0xFFE0448C),
+    primary = Color(0xFFD9436F),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFD9E8),
-    onPrimaryContainer = Color(0xFF4A0F32),
-    secondary = Color(0xFF0E8FA8),
+    primaryContainer = Color(0xFFFFE1E4),
+    onPrimaryContainer = Color(0xFF4F1226),
+    secondary = Color(0xFF0E86A0),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCFF4FF),
-    onSecondaryContainer = Color(0xFF063746),
-    tertiary = Color(0xFF7C5CE6),
+    secondaryContainer = Color(0xFFD7F2FF),
+    onSecondaryContainer = Color(0xFF063B49),
+    tertiary = Color(0xFFC2763C),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE9E0FF),
-    onTertiaryContainer = Color(0xFF2B1A5E),
+    tertiaryContainer = Color(0xFFFFE7D2),
+    onTertiaryContainer = Color(0xFF4A2410),
     error = SunnySemanticColors.danger,
     onError = SunnySemanticColors.onDanger,
-    errorContainer = Color(0xFFFFDADF),
-    onErrorContainer = Color(0xFF59001A),
-    background = Color(0xFFFFF6FA),
-    onBackground = Color(0xFF2A2030),
-    surface = Color(0xFFFFF9FC),
+    errorContainer = Color(0xFFFFDDE1),
+    onErrorContainer = Color(0xFF5A0018),
+    background = Color(0xFFFFF8EF),
+    onBackground = Color(0xFF3A2018),
+    surface = Color(0xFFFFFBF6),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFF9FC),
-    surfaceContainer = Color(0xFFFFF4F8),
+    surfaceContainerLow = Color(0xFFFFFBF6),
+    surfaceContainer = Color(0xFFFFF5EB),
     surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFFCE8F2),
-    onSurface = Color(0xFF2A2030),
-    surfaceVariant = Color(0xFFF5E6F0),
-    onSurfaceVariant = Color(0xFF6E5A70),
-    outline = Color(0xFFB09BB5),
-    outlineVariant = Color(0xFFE9D6E4),
+    surfaceContainerHighest = Color(0xFFFBEBDE),
+    onSurface = Color(0xFF3A2018),
+    surfaceVariant = Color(0xFFF6E9DF),
+    onSurfaceVariant = Color(0xFF74594F),
+    outline = Color(0xFFB39B8E),
+    outlineVariant = Color(0xFFEEDBD0),
     scrim = Color(0xFF33000000)
 )
 

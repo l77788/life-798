@@ -42,8 +42,8 @@ import com.water.widget.R
 /**
  * Per-theme material tokens for the backdrop glass pipeline.
  *
- * Dark theme keeps translucent night-blue slabs; light theme switches to milky white glass with a
- * stronger top sheen and a soft rose dock shadow, while the same vibrancy / blur / lens effects
+ * Dark theme keeps translucent night-blue slabs; light theme switches to warm cream-white glass
+ * with a stronger top sheen and a soft peach dock shadow, while the same vibrancy / blur / lens effects
  * stay active. [GlassSurface] resolves its defaults from [LocalLiquidGlassPalette] so one
  * composable works for both themes.
  */
@@ -80,22 +80,22 @@ internal val DarkLiquidGlassPalette = LiquidGlassPalette(
 )
 
 internal val LightLiquidGlassPalette = LiquidGlassPalette(
-    // Milky pastel glass: just enough white to keep dark plum text crisp over the bright art.
-    cardTint = Color(0xA6FFFFFF),
-    dockTint = Color(0xC2FFFFFF),
-    fallbackTint = Color(0xF2FFFFFF),
-    borderTint = Color.White.copy(alpha = 0.72f),
+    // Warm cream glass: just enough white to keep dark cocoa text crisp over the bright art.
+    cardTint = Color(0xA6FFFBF5),
+    dockTint = Color(0xC2FFFBF5),
+    fallbackTint = Color(0xF2FFFBF5),
+    borderTint = Color.White.copy(alpha = 0.76f),
     sheenStops = listOf(
         0f to Color.White.copy(alpha = 0.62f),
         0.24f to Color.White.copy(alpha = 0.14f),
         0.58f to Color.Transparent,
         1f to Color.Transparent
     ),
-    dockShadow = Color(0x40C2478E),
+    dockShadow = Color(0x40B5543E),
     dockTopSheen = Color.White.copy(alpha = 0.65f),
     dockMidSheen = Color.White.copy(alpha = 0.10f),
-    dockBottomGlow = Color(0x33FF8FC0),
-    pillShadow = Color(0x55FF5CA8)
+    dockBottomGlow = Color(0x40FFAE78),
+    pillShadow = Color(0x55E0658A)
 )
 
 val LocalLiquidGlassPalette = staticCompositionLocalOf { DarkLiquidGlassPalette }
@@ -127,7 +127,7 @@ fun LiquidScaffold(
 
 /**
  * The wall behind the glass: the Bocchi illustration, stage glow bokeh, and the readability
- * scrim. Dark theme uses the night live-house crop; bright theme uses the pastel daytime crop.
+ * scrim. Dark theme uses the night-stage group crop; bright theme uses the warm shop-door crop.
  * Put it inside `Modifier.layerBackdrop(...)` to make it sampleable.
  */
 @Composable
@@ -145,12 +145,12 @@ fun LiquidWallpaper(modifier: Modifier = Modifier) {
         val pinkGlow = if (dark) {
             listOf(Color(0x70FF5CA8), Color(0x2E9B5CFF), Color.Transparent)
         } else {
-            listOf(Color(0x66FF9CC8), Color(0x24FFD1E4), Color.Transparent)
+            listOf(Color(0x66FFC48E), Color(0x24FFE6C7), Color.Transparent)
         }
         val cyanGlow = if (dark) {
             listOf(Color(0x664CD7FF), Color(0x229B5CFF), Color.Transparent)
         } else {
-            listOf(Color(0x554CD7FF), Color(0x22B38CFF), Color.Transparent)
+            listOf(Color(0x4D9ADBF5), Color(0x22FFD5C4), Color.Transparent)
         }
         Box(
             Modifier
